@@ -1,4 +1,5 @@
 
+import os
 from pathlib import Path
 
 import duckdb
@@ -21,15 +22,43 @@ st.caption("NYC Yellow Taxi | 2025")
 
 
 # --------------------------------------------------
-# DATABASE CONNECTION
+# DATABASE CONFIGURATION
 # --------------------------------------------------
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
-DB_PATH = PROJECT_ROOT / "data" / "warehouse" / "fleetsense.duckdb"
+
+# Default database for local development
+DEFAULT_DB_PATH = (
+    PROJECT_ROOT / "data" / "warehouse" / "fleetsense.duckdb"
+)
+
+# Read deployment database path from environment variable
+configured_db_path = os.getenv("FLEETSENSE_DB_PATH")
+
+# If not available, check Streamlit secrets
+if not configured_db_path:
+    try:
+        configured_db_path = st.secrets["FLEETSENSE_DB_PATH"]
+    except Exception:
+        configured_db_path = None
+
+# Use configured database or local default
+if configured_db_path:
+    DB_PATH = Path(configured_db_path)
+
+    if not DB_PATH.is_absolute():
+        DB_PATH = PROJECT_ROOT / DB_PATH
+else:
+    DB_PATH = DEFAULT_DB_PATH
 
 if not DB_PATH.exists():
     st.error(f"Database not found: {DB_PATH}")
     st.stop()
+
+
+# --------------------------------------------------
+# DATABASE CONNECTION
+# --------------------------------------------------
 
 TEMP_DIR = PROJECT_ROOT / "data" / "warehouse" / "duckdb_temp"
 TEMP_DIR.mkdir(parents=True, exist_ok=True)
@@ -81,6 +110,7 @@ col1.metric("Total Rows Processed", f"{total_rows_in:,.0f}")
 col2.metric("Rows Loaded", f"{total_rows_loaded:,.0f}")
 col3.metric("Rows Quarantined", f"{total_rows_quarantined:,.0f}")
 col4.metric("Quarantine Rate", f"{quarantine_percentage:.2f}%")
+
 st.caption(
     "Validation totals include all records reported during ingestion. "
     "The 2025 dashboard analysis excludes 29 records whose pickup "
@@ -165,6 +195,7 @@ st.caption(
 )
 
 
+
 # --------------------------------------------------
 # QUARANTINED RECORDS
 # --------------------------------------------------
@@ -172,10 +203,63 @@ st.caption(
 st.divider()
 st.subheader("Quarantined Records")
 
-quarantine_count = con.execute("""
-    SELECT COUNT(*)
-    FROM quarantine_trips
-""").fetchone()[0]
+# Check which quarantine tables exist in the selected database
+available_tables = {
+    row[0]
+    for row in con.execute("""
+        SELECT table_name
+        FROM information_schema.tables
+        WHERE table_schema = 'main'
+    """).fetchall()
+}
+
+# Original database
+if "quarantine_trips" in available_tables:
+    quarantine_count = con.execute("""
+        SELECT COUNT(*)
+        FROM quarantine_trips
+    """).fetchone()[0]
+
+    quarantine_sample = con.execute("""
+        SELECT
+            pickup_datetime,
+            dropoff_datetime,
+            passenger_count,
+            trip_distance,
+            fare_amount,
+            total_amount,
+            source_file,
+            reason_codes
+        FROM quarantine_trips
+        LIMIT 100
+    """).fetchdf()
+
+# Compact deployment database
+elif (
+    "quarantine_summary" in available_tables
+    and "quarantine_sample" in available_tables
+):
+    quarantine_count = con.execute("""
+        SELECT total_quarantined_records
+        FROM quarantine_summary
+    """).fetchone()[0]
+
+    quarantine_sample = con.execute("""
+        SELECT
+            pickup_datetime,
+            dropoff_datetime,
+            passenger_count,
+            trip_distance,
+            fare_amount,
+            total_amount,
+            source_file,
+            reason_codes
+        FROM quarantine_sample
+    """).fetchdf()
+
+else:
+    quarantine_count = 0
+    quarantine_sample = pd.DataFrame()
 
 st.metric(
     "Total Quarantined Records",
@@ -183,20 +267,6 @@ st.metric(
 )
 
 st.write("Sample of quarantined records")
-
-quarantine_sample = con.execute("""
-    SELECT
-        pickup_datetime,
-        dropoff_datetime,
-        passenger_count,
-        trip_distance,
-        fare_amount,
-        total_amount,
-        source_file,
-        reason_codes
-    FROM quarantine_trips
-    LIMIT 100
-""").fetchdf()
 
 if not quarantine_sample.empty:
     st.dataframe(
@@ -206,7 +276,6 @@ if not quarantine_sample.empty:
     )
 else:
     st.info("No quarantined records available.")
-
 
 # --------------------------------------------------
 # INGESTION MONITORING
@@ -270,7 +339,8 @@ st.divider()
 
 st.caption(
     "Data quality metrics are sourced from validation_log, "
-    "validation_rule_summary, quarantine_trips, and ingestion_log."
+    "validation_rule_summary, quarantine_summary, quarantine_sample, "
+    "and ingestion_log."
 )
 
 con.close()

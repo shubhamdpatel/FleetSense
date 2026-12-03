@@ -22,4 +22,7 @@ data/warehouse
 *.duckdb
 *.duckdb.wal
 
+# Include only the compact deployment database
+!data/deployment/fleetsense_dashboard.duckdb
+
 dashboard/backups

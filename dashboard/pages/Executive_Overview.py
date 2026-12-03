@@ -1,4 +1,5 @@
 ﻿
+import os
 from datetime import timedelta
 from pathlib import Path
 
@@ -22,15 +23,43 @@ st.caption("NYC Yellow Taxi | 2025")
 
 
 # --------------------------------------------------
-# DATABASE CONNECTION
+# DATABASE CONFIGURATION
 # --------------------------------------------------
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
-DB_PATH = PROJECT_ROOT / "data" / "warehouse" / "fleetsense.duckdb"
+
+# Default database for local development
+DEFAULT_DB_PATH = (
+    PROJECT_ROOT / "data" / "warehouse" / "fleetsense.duckdb"
+)
+
+# Read deployment database path from environment variable
+configured_db_path = os.getenv("FLEETSENSE_DB_PATH")
+
+# If not available, check Streamlit secrets
+if not configured_db_path:
+    try:
+        configured_db_path = st.secrets["FLEETSENSE_DB_PATH"]
+    except Exception:
+        configured_db_path = None
+
+# Use configured database or local default
+if configured_db_path:
+    DB_PATH = Path(configured_db_path)
+
+    if not DB_PATH.is_absolute():
+        DB_PATH = PROJECT_ROOT / DB_PATH
+else:
+    DB_PATH = DEFAULT_DB_PATH
 
 if not DB_PATH.exists():
     st.error(f"Database not found: {DB_PATH}")
     st.stop()
+
+
+# --------------------------------------------------
+# DATABASE CONNECTION
+# --------------------------------------------------
 
 TEMP_DIR = PROJECT_ROOT / "data" / "warehouse" / "duckdb_temp"
 TEMP_DIR.mkdir(parents=True, exist_ok=True)
@@ -58,7 +87,10 @@ table_exists = con.execute("""
 """).fetchone()[0]
 
 if not table_exists:
-    st.error("Dashboard summary table not found. Please run build_dashboard_summary.py first.")
+    st.error(
+        "Dashboard summary table not found. "
+        "Please run build_dashboard_summary.py first."
+    )
     con.close()
     st.stop()
 
@@ -86,12 +118,18 @@ selected_dates = st.date_input(
     max_value=max_date,
 )
 
-if len(selected_dates) != 2:
+if not isinstance(selected_dates, (tuple, list)) or len(selected_dates) != 2:
     st.info("Please select both a start date and an end date.")
     con.close()
     st.stop()
 
 start_date, end_date = selected_dates
+
+if start_date > end_date:
+    st.error("Start date cannot be after end date.")
+    con.close()
+    st.stop()
+
 end_date_exclusive = end_date + timedelta(days=1)
 
 params = [start_date, end_date_exclusive]
