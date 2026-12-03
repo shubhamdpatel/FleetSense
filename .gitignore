@@ -10,6 +10,7 @@ venv/
 # Dataset files - do not upload to Git
 data/raw/
 data/clean/
+data/warehouse
 
 # Jupyter
 .ipynb_checkpoints/
@@ -20,3 +21,5 @@ data/clean/
 # DuckDB database files
 *.duckdb
 *.duckdb.wal
+
+dashboard/backups
