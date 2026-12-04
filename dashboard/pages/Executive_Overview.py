@@ -18,7 +18,7 @@ st.set_page_config(
     layout="wide",
 )
 
-st.title("FleetSense - Executive Overview")
+st.title("Executive Overview")
 st.caption("NYC Yellow Taxi | 2025")
 
 

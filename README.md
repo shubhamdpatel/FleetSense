@@ -1,5 +1,10 @@
 # FleetSense – Taxi Operations Analytics Platform
 
+## Live Dashboard
+
+🚕 Explore FleetSense:
+[Open FleetSense Dashboard](https://fleetsense-taxi-dashboard.streamlit.app/)
+
 FleetSense is a taxi operations analytics project focused on analyzing NYC Yellow Taxi trip data for 2025. It identifies demand patterns, revenue trends, zone performance, and data quality issues to support better taxi operations and business decisions.
 
 ## Tech Stack
