@@ -1,4 +1,5 @@
 
+import os
 from datetime import timedelta
 from pathlib import Path
 
@@ -32,7 +33,30 @@ def home():
     # --------------------------------------------------
 
     project_root = Path(__file__).resolve().parents[1]
-    db_path = project_root / "data" / "warehouse" / "fleetsense.duckdb"
+
+    # Default database for local development
+    default_db_path = (
+        project_root / "data" / "warehouse" / "fleetsense.duckdb"
+    )
+
+    # Read deployment database path from environment variable
+    configured_db_path = os.getenv("FLEETSENSE_DB_PATH")
+
+    # If environment variable is not available, check Streamlit secrets
+    if not configured_db_path:
+        try:
+            configured_db_path = st.secrets["FLEETSENSE_DB_PATH"]
+        except Exception:
+            configured_db_path = None
+
+    # Use configured database or local default
+    if configured_db_path:
+        db_path = Path(configured_db_path)
+
+        if not db_path.is_absolute():
+            db_path = project_root / db_path
+    else:
+        db_path = default_db_path
 
     if not db_path.exists():
         st.error(f"Database not found: {db_path}")
@@ -140,7 +164,9 @@ def home():
         con.close()
         st.stop()
 
-    selected_zone_ids = [zone_lookup[label] for label in selected_zones]
+    selected_zone_ids = [
+        zone_lookup[label] for label in selected_zones
+    ]
 
     end_date_exclusive = end_date + timedelta(days=1)
 
