@@ -5,7 +5,7 @@ install:
 	pip install -r requirements.txt
 
 test:
-	pytest tests/ -v
+	python -m pytest tests/ -v
 
 run:
 	streamlit run dashboard/app.py
