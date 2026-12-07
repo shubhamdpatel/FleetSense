@@ -1,6 +1,11 @@
 # FleetSense – Taxi Operations Analytics Platform
 
-FleetSense is a taxi operations analytics project focused on analyzing NYC Yellow Taxi trip data to identify demand patterns, revenue trends, and operational insights.
+## Live Dashboard
+
+🚕 Explore FleetSense:
+[Open FleetSense Dashboard](https://fleetsense-taxi-dashboard.streamlit.app/)
+
+FleetSense is a taxi operations analytics project focused on analyzing NYC Yellow Taxi trip data for 2025. It identifies demand patterns, revenue trends, zone performance, and data quality issues to support better taxi operations and business decisions.
 
 ## Tech Stack
 
@@ -9,6 +14,7 @@ FleetSense is a taxi operations analytics project focused on analyzing NYC Yello
 - DuckDB
 - PyArrow
 - Streamlit
+- Matplotlib
 - Pytest
 
 ## Project Structure
@@ -27,16 +33,27 @@ FleetSense/
 │   └── metrics.py
 ├── notebooks/
 ├── dashboard/
-│   └── app.py
+│   ├── app.py
+│   └── pages/
+│       ├── Executive_Overview.py
+│       ├── Demand_Analysis.py
+│       ├── Zone_Analysis.py
+│       ├── Revenue_Analysis.py
+│       └── Data_Quality.py
 ├── tests/
 ├── data/
 │   ├── raw/
-│   └── clean/
+│   │   └── yellow_taxi/
+│   ├── reference/
+│   │   └── taxi_zone_lookup.csv
+│   └── warehouse/
+├── charts/
 ├── .github/
 │   └── workflows/
 │       └── ci.yml
+├── build_dashboard_summary.py
+├── generate_charts.py
 ├── requirements.txt
-├── Makefile
 ├── README.md
 └── .gitignore
 ```
@@ -56,7 +73,21 @@ git clone YOUR_GITHUB_REPOSITORY_URL
 cd FleetSense
 ```
 
+To work on the active development branch:
+
+```bash
+git checkout development
+git pull origin development
+```
+
 ### 2. Create a virtual environment
+
+**Windows (PowerShell):**
+
+```powershell
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+```
 
 **macOS / Linux:**
 
@@ -65,30 +96,91 @@ python3 -m venv .venv
 source .venv/bin/activate
 ```
 
-**Windows:**
-
-```bash
-python -m venv .venv
-.venv\Scripts\activate
-```
-
 ### 3. Install dependencies
 
 ```bash
 python -m pip install --upgrade pip
-pip install -r requirements.txt
+python -m pip install -r requirements.txt
 ```
 
-### 4. Run tests
+### 4. Prepare the dataset
 
-```bash
-make test
+Before running the pipeline, download the NYC Yellow Taxi 2025 monthly Parquet files.
+
+Place the files in:
+
+```text
+data/raw/yellow_taxi/
 ```
 
-### 5. Run the dashboard
+Place the taxi zone lookup CSV file in:
+
+```text
+data/reference/taxi_zone_lookup.csv
+```
+
+Make sure the required folders and files are present before starting ingestion.
+
+### 5. Run data ingestion
+
+From the project root, run:
 
 ```bash
-make run
+python pipeline/ingest.py
+```
+
+This step loads the source taxi trip data into the DuckDB warehouse and records ingestion information.
+
+### 6. Run data validation
+
+After ingestion completes, run:
+
+```bash
+python pipeline/validate.py
+```
+
+The validation process applies data quality rules and separates records into:
+
+- `clean_trips` – Records that pass all validation rules.
+- `quarantine_trips` – Records that fail one or more validation rules.
+
+It also generates:
+
+- Monthly validation logs.
+- Rule-level rejection counts.
+- Rejection percentages.
+- Excluded revenue and revenue impact percentages.
+
+### 7. Build dashboard summary tables
+
+After validation completes, run:
+
+```bash
+python build_dashboard_summary.py
+```
+
+This creates pre-aggregated DuckDB summary tables used by the dashboard to improve query performance.
+
+Run this script again whenever the underlying data is re-ingested or the summary logic changes.
+
+### 8. Run automated tests
+
+```bash
+python -m pytest tests/ -v
+```
+
+### 9. Generate analytical charts (optional)
+
+```bash
+python generate_charts.py
+```
+
+This generates charts for demand seasonality, zone comparisons, anomalies, and revenue analysis.
+
+### 10. Run the Streamlit dashboard
+
+```bash
+python -m streamlit run dashboard/app.py
 ```
 
 The dashboard will be available at:
@@ -97,22 +189,69 @@ The dashboard will be available at:
 http://localhost:8501
 ```
 
-Note: Dashboard functionality will be available once the Streamlit application is implemented.
+## Dashboard Features
 
-## Available Make Commands
+The FleetSense dashboard includes the following pages:
 
-| Command | Description |
+| Page | Description |
 |---|---|
-| `make install` | Install project dependencies |
-| `make test` | Run automated tests |
-| `make run` | Start Streamlit dashboard |
-| `make clean` | Remove Python cache files |
+| App | Main dashboard with overall KPIs, zone demand ranking, hourly demand profile, and CR-1 revenue impact. |
+| Executive Overview | Overall trip performance, revenue KPIs, and daily demand trends. |
+| Demand Analysis | Hourly, daily, and monthly demand patterns with Day and Night shift comparisons. |
+| Zone Analysis | Pickup and drop-off zone rankings and borough-level demand comparisons. |
+| Revenue Analysis | Revenue breakdown, monthly trends, borough comparisons, and top revenue-generating zones. |
+| Data Quality | Validation summary, monthly validation trends, rule performance, quarantined records, and ingestion monitoring. |
+
+## Business Rules and Metrics
+
+### Day and Night Shifts
+
+FleetSense separates taxi demand into two shifts:
+
+- **Day:** 06:00–21:59
+- **Night:** 22:00–05:59
+
+Demand analysis preserves this distinction instead of combining both shifts into a single total.
+
+### CR-1: Revenue Impact of Tolls and Surcharges
+
+The CR-1 revenue calculation includes:
+
+- Base fare
+- Tolls
+- Extra charges
+- Improvement surcharge
+- Congestion surcharge
+- Airport fee
+- CBD congestion fee
+
+MTA tax and tips are excluded from this calculation. Tips are reported separately.
+
+## Data Management
+
+- `data/raw/` – Original downloaded taxi trip datasets.
+- `data/reference/` – Reference data such as the taxi zone lookup CSV.
+- `data/warehouse/` – DuckDB database and temporary processing files.
+- `charts/` – Generated analytical charts.
+
+**Important:** Raw datasets, DuckDB database files, and temporary warehouse files should not be committed to Git.
+
+## Available Scripts
+
+| Script | Description |
+|---|---|
+| `pipeline/ingest.py` | Loads source taxi trip data into the warehouse. |
+| `pipeline/validate.py` | Validates trips and creates clean, quarantine, and validation summary tables. |
+| `build_dashboard_summary.py` | Builds pre-aggregated dashboard summary tables. |
+| `generate_charts.py` | Generates analytical charts. |
+| `metrics/metrics.py` | Contains reusable analytical metric functions. |
+| `dashboard/app.py` | Runs the main Streamlit dashboard. |
 
 ## Git Workflow
 
 We maintain two main branches:
 
-- `main` – Stable and finalized Phase 1 code.
+- `main` – Stable and finalized code.
 - `development` – Active development and integration.
 
 Always work on the `development` branch for ongoing tasks.
@@ -132,16 +271,15 @@ git push origin development
 
 Merge into `main` only after testing and review.
 
-## Data Management
-
-- `data/raw/` – Original downloaded datasets.
-- `data/clean/` – Cleaned and processed datasets.
-
-**Important:** Dataset files are excluded from Git and should not be committed to the repository.
-
 ## Testing and CI
 
 GitHub Actions automatically runs the test suite when code is pushed to or a pull request targets the `main` or `development` branches.
+
+Run tests locally before pushing changes:
+
+```bash
+python -m pytest tests/ -v
+```
 
 ## Team Development
 
@@ -151,4 +289,5 @@ All team members should:
 - Write clean and reusable code.
 - Add tests for new functionality.
 - Keep documentation updated.
+- Avoid committing raw datasets and generated warehouse files.
 - Review changes before merging into main.
