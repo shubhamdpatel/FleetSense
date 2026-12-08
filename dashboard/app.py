@@ -242,8 +242,17 @@ def home():
             range(1, len(zone_ranking) + 1),
         )
 
+        # Each zone's share of all trips in the current selection,
+        # calculated before the table is cut to the top 20.
+        zone_ranking["share_of_trips_pct"] = (
+            zone_ranking["total_trips"]
+            / zone_ranking["total_trips"].sum()
+            * 100
+        ).round(2)
+
         st.caption(
-            "Pickup zones ranked by trip volume for the selected filters."
+            "Pickup zones ranked by trip volume for the selected filters. "
+            "Share is the percentage of all trips in the selection."
         )
 
         st.dataframe(
