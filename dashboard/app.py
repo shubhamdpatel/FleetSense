@@ -7,7 +7,6 @@ import duckdb
 import pandas as pd
 import streamlit as st
 
-
 # --------------------------------------------------
 # PAGE CONFIGURATION
 # --------------------------------------------------
@@ -46,7 +45,7 @@ def home():
     if not configured_db_path:
         try:
             configured_db_path = st.secrets["FLEETSENSE_DB_PATH"]
-        except Exception:
+        except (KeyError, FileNotFoundError):
             configured_db_path = None
 
     # Use configured database or local default
@@ -126,7 +125,7 @@ def home():
     )
 
     zone_labels = zones["label"].tolist()
-    zone_lookup = dict(zip(zones["label"], zones["zone_id"]))
+    zone_lookup = dict(zip(zones["label"], zones["zone_id"], strict=True))
 
     # --------------------------------------------------
     # SIDEBAR FILTERS
@@ -242,8 +241,17 @@ def home():
             range(1, len(zone_ranking) + 1),
         )
 
+        # Each zone's share of all trips in the current selection,
+        # calculated before the table is cut to the top 20.
+        zone_ranking["share_of_trips_pct"] = (
+            zone_ranking["total_trips"]
+            / zone_ranking["total_trips"].sum()
+            * 100
+        ).round(2)
+
         st.caption(
-            "Pickup zones ranked by trip volume for the selected filters."
+            "Pickup zones ranked by trip volume for the selected filters. "
+            "Share is the percentage of all trips in the selection."
         )
 
         st.dataframe(

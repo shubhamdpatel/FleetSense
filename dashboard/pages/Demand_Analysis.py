@@ -7,7 +7,6 @@ import duckdb
 import pandas as pd
 import streamlit as st
 
-
 # --------------------------------------------------
 # PAGE CONFIGURATION
 # --------------------------------------------------
@@ -40,7 +39,7 @@ configured_db_path = os.getenv("FLEETSENSE_DB_PATH")
 if not configured_db_path:
     try:
         configured_db_path = st.secrets["FLEETSENSE_DB_PATH"]
-    except Exception:
+    except (KeyError, FileNotFoundError):
         configured_db_path = None
 
 # Use configured database or local default

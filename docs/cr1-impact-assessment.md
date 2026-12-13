@@ -76,7 +76,7 @@ A total of 262 pickup zones had trips included in the comparison.
 
 Generated chart:
 
-`charts/zone_revenue_comparison.png`
+`docs/charts/zone_revenue_comparison.png`
 
 The chart displays the top 10 pickup zones ranked by additional revenue from tolls and surcharges.
 
