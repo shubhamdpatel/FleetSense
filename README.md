@@ -103,9 +103,38 @@ python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
 ```
 
+### Rebuild everything with one command
+
+From the project root:
+
+```bash
+python -m pipeline.run_pipeline            # incremental: loads only new data
+python -m pipeline.run_pipeline --fresh    # delete the warehouse, rebuild from raw data
+```
+
+(`make pipeline` and `make rebuild` run the same commands where `make` is installed.)
+
+The command runs, in order: download (with integrity checks) → ingest →
+validate → SQL models (`dim_calendar`, `hourly_demand`) → dashboard summaries →
+deployment database. Each step's duration is printed and stored in the
+`pipeline_run_log` table; the run stops at the first failing step.
+
+To add a new month, run it with that month, for example
+`python -m pipeline.run_pipeline --start 2026-01 --months 1`.
+Months already loaded are skipped, so a second run adds no rows.
+
+Measured on 13 Dec 2026 (4-core laptop, 12 GB RAM, 5400 rpm hard disk), full
+`--fresh` rebuild of 12 months / 48.7M trips: **14.6 minutes**
+(ingest 417 s, validate 399 s, models 20 s, summaries 32 s, download check 9 s).
+
+Steps 4–7 below describe what the command does, if you need to run one step on its own.
+
 ### 4. Prepare the dataset
 
-Before running the pipeline, download the NYC Yellow Taxi 2025 monthly Parquet files.
+Run `python -m pipeline.download` to download the NYC Yellow Taxi 2025 monthly
+Parquet files and the zone lookup. Each file's size, Parquet row count and
+SHA-256 checksum are verified and recorded in `data/raw/manifest.json`.
+Files placed by hand are verified and kept instead of being downloaded again.
 
 Place the files in:
 

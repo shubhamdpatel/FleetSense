@@ -1,233 +1,150 @@
+"""Validate fact_trips and split it into clean_trips and quarantine_trips.
 
-import duckdb
-from pathlib import Path
+Every row of fact_trips lands in exactly one of the two tables; a
+quarantined row carries comma-separated reason codes. The monthly
+validation_log satisfies AC-1.2: rows_in = rows_loaded + rows_quarantined.
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
-DB_PATH = PROJECT_ROOT / "data" / "warehouse" / "fleetsense.duckdb"
+All outputs are rebuilt in one transaction, so a failed run leaves the
+previous results in place.
+"""
+
+try:
+    from pipeline.ingest import DB_PATH, connect
+except ImportError:  # run as: python pipeline/validate.py
+    from ingest import DB_PATH, connect
 
 
-def create_validation_tables(con):
-    """Create clean, quarantine, and validation summary tables."""
+RULES = {
+    "MISSING_PICKUP_TIME": "pickup_datetime IS NULL",
+    "MISSING_DROPOFF_TIME": "dropoff_datetime IS NULL",
+    "INVALID_TRIP_TIME": (
+        "pickup_datetime IS NOT NULL AND dropoff_datetime IS NOT NULL "
+        "AND dropoff_datetime <= pickup_datetime"
+    ),
+    "INVALID_PASSENGER_COUNT": "passenger_count IS NULL OR passenger_count <= 0",
+    "INVALID_TRIP_DISTANCE": "trip_distance IS NULL OR trip_distance <= 0",
+    "INVALID_FARE_AMOUNT": "fare_amount IS NULL OR fare_amount < 0",
+    "INVALID_TOTAL_AMOUNT": "total_amount IS NULL OR total_amount < 0",
+}
 
-    con.execute("""
-        CREATE TABLE IF NOT EXISTS clean_trips AS
-        SELECT *, CAST(NULL AS VARCHAR) AS reason_codes
-        FROM fact_trips
-        WHERE FALSE
-    """)
-
-    con.execute("""
-        CREATE TABLE IF NOT EXISTS quarantine_trips AS
-        SELECT *, CAST(NULL AS VARCHAR) AS reason_codes
-        FROM fact_trips
-        WHERE FALSE
-    """)
-
-    con.execute("""
-        CREATE TABLE IF NOT EXISTS validation_log (
-            month VARCHAR,
-            rows_in BIGINT,
-            rows_loaded BIGINT,
-            rows_quarantined BIGINT,
-            run_timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        )
-    """)
-
-    # Store rejection counts and revenue impact for each validation rule.
-    con.execute("""
-        CREATE TABLE IF NOT EXISTS validation_rule_summary (
-            rule_code VARCHAR,
-            rejected_rows BIGINT,
-            rejection_percentage DOUBLE,
-            excluded_revenue DOUBLE,
-            revenue_impact_percentage DOUBLE,
-            run_timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        )
-    """)
+REASON_CODES_SQL = (
+    "NULLIF(CONCAT_WS(',', "
+    + ", ".join(
+        f"CASE WHEN {condition} THEN '{code}' END"
+        for code, condition in RULES.items()
+    )
+    + "), '')"
+)
 
 
 def validate_trips(con):
-    """Validate trips and separate clean and invalid records."""
+    """Rebuild clean, quarantine and summary tables from fact_trips."""
 
     print("Starting data validation...")
 
-    con.execute("""
-        CREATE OR REPLACE TEMP TABLE validation_results AS
-        SELECT
-            *,
-            NULLIF(
-                CONCAT_WS(',',
-                    CASE
-                        WHEN pickup_datetime IS NULL
-                        THEN 'MISSING_PICKUP_TIME'
-                    END,
-                    CASE
-                        WHEN dropoff_datetime IS NULL
-                        THEN 'MISSING_DROPOFF_TIME'
-                    END,
-                    CASE
-                        WHEN pickup_datetime IS NOT NULL
-                         AND dropoff_datetime IS NOT NULL
-                         AND dropoff_datetime <= pickup_datetime
-                        THEN 'INVALID_TRIP_TIME'
-                    END,
-                    CASE
-                        WHEN passenger_count IS NULL OR passenger_count <= 0
-                        THEN 'INVALID_PASSENGER_COUNT'
-                    END,
-                    CASE
-                        WHEN trip_distance IS NULL OR trip_distance <= 0
-                        THEN 'INVALID_TRIP_DISTANCE'
-                    END,
-                    CASE
-                        WHEN fare_amount IS NULL OR fare_amount < 0
-                        THEN 'INVALID_FARE_AMOUNT'
-                    END,
-                    CASE
-                        WHEN total_amount IS NULL OR total_amount < 0
-                        THEN 'INVALID_TOTAL_AMOUNT'
-                    END
-                ),
-                ''
-            ) AS reason_codes
-        FROM fact_trips
-    """)
-
-    print("Validation rules applied.")
-
-    # Calculate overall input and revenue totals for rule-wise reporting.
-    con.execute("""
-        CREATE OR REPLACE TEMP TABLE validation_totals AS
-        SELECT
-            COUNT(*) AS total_rows,
-            COALESCE(
-                SUM(CASE WHEN total_amount > 0 THEN total_amount ELSE 0 END),
-                0
-            ) AS total_revenue
-        FROM validation_results
-    """)
-
-    # Expand multiple reason codes into individual rule records.
-    con.execute("""
-        CREATE OR REPLACE TEMP TABLE rule_failures AS
-        SELECT
-            UNNEST(STRING_SPLIT(reason_codes, ',')) AS rule_code,
-            trip_hash,
-            total_amount
-        FROM validation_results
-        WHERE reason_codes IS NOT NULL
-    """)
-
-    # Replace previous validation results safely in one transaction.
     con.execute("BEGIN TRANSACTION")
 
     try:
-        # Clear previous validation results.
-        con.execute("DELETE FROM clean_trips")
-        con.execute("DELETE FROM quarantine_trips")
-        con.execute("DELETE FROM validation_log")
-        con.execute("DELETE FROM validation_rule_summary")
-
-        # Store valid trips.
-        con.execute("""
-            INSERT INTO clean_trips
-            SELECT *
-            FROM validation_results
-            WHERE reason_codes IS NULL
+        con.execute(f"""
+            CREATE OR REPLACE TABLE clean_trips AS
+            SELECT *, CAST(NULL AS VARCHAR) AS reason_codes
+            FROM fact_trips
+            WHERE {REASON_CODES_SQL} IS NULL
         """)
 
-        # Store invalid trips with their reason codes.
-        con.execute("""
-            INSERT INTO quarantine_trips
+        con.execute(f"""
+            CREATE OR REPLACE TABLE quarantine_trips AS
             SELECT *
-            FROM validation_results
+            FROM (
+                SELECT *, {REASON_CODES_SQL} AS reason_codes
+                FROM fact_trips
+            )
             WHERE reason_codes IS NOT NULL
         """)
 
-        # Generate monthly validation logs.
+        print("Clean and quarantine tables populated.")
+
         con.execute("""
-            INSERT INTO validation_log (
-                month,
-                rows_in,
-                rows_loaded,
-                rows_quarantined
+            CREATE OR REPLACE TABLE validation_log AS
+            WITH source AS (
+                SELECT source_file, COUNT(*) AS rows_in
+                FROM fact_trips
+                GROUP BY source_file
+            ),
+            quarantined AS (
+                SELECT source_file, COUNT(*) AS rows_quarantined
+                FROM quarantine_trips
+                GROUP BY source_file
             )
             SELECT
                 REGEXP_EXTRACT(
-                    source_file,
+                    s.source_file,
                     'yellow_tripdata_([0-9]{4}-[0-9]{2})',
                     1
                 ) AS month,
-                COUNT(*) AS rows_in,
-                SUM(CASE WHEN reason_codes IS NULL THEN 1 ELSE 0 END)
-                    AS rows_loaded,
-                SUM(CASE WHEN reason_codes IS NOT NULL THEN 1 ELSE 0 END)
-                    AS rows_quarantined
-            FROM validation_results
-            GROUP BY month
+                s.rows_in,
+                s.rows_in - COALESCE(q.rows_quarantined, 0) AS rows_loaded,
+                COALESCE(q.rows_quarantined, 0) AS rows_quarantined,
+                CURRENT_TIMESTAMP AS run_timestamp
+            FROM source s
+            LEFT JOIN quarantined q USING (source_file)
             ORDER BY month
         """)
 
-        # Generate rejection counts and excluded revenue per rule.
-        # A trip failing multiple rules is counted once under each failed rule.
-        # Revenue impact considers only positive total_amount values.
+        print("Monthly validation logs generated.")
 
-        con.execute("""
+        # A trip failing several rules is counted once under each rule.
+        # Revenue impact uses positive total_amount values only.
+        rule_values = ", ".join(f"('{code}')" for code in RULES)
+
+        con.execute(f"""
+            CREATE OR REPLACE TABLE validation_rule_summary AS
             WITH all_rules(rule_code) AS (
-                VALUES
-                    ('MISSING_PICKUP_TIME'),
-                    ('MISSING_DROPOFF_TIME'),
-                    ('INVALID_TRIP_TIME'),
-                    ('INVALID_PASSENGER_COUNT'),
-                    ('INVALID_TRIP_DISTANCE'),
-                    ('INVALID_FARE_AMOUNT'),
-                    ('INVALID_TOTAL_AMOUNT')
+                VALUES {rule_values}
+            ),
+            totals AS (
+                SELECT
+                    COUNT(*) AS total_rows,
+                    COALESCE(SUM(CASE WHEN total_amount > 0
+                                      THEN total_amount ELSE 0 END), 0)
+                        AS total_revenue
+                FROM fact_trips
+            ),
+            failures AS (
+                SELECT
+                    UNNEST(STRING_SPLIT(reason_codes, ',')) AS rule_code,
+                    total_amount
+                FROM quarantine_trips
             ),
             rule_stats AS (
                 SELECT
                     rule_code,
-                    COUNT(DISTINCT trip_hash) AS rejected_rows,
-                    SUM(
-                        CASE
-                            WHEN total_amount > 0 THEN total_amount
-                            ELSE 0
-                        END
-                    ) AS excluded_revenue
-                FROM rule_failures
+                    COUNT(*) AS rejected_rows,
+                    SUM(CASE WHEN total_amount > 0
+                             THEN total_amount ELSE 0 END)
+                        AS excluded_revenue
+                FROM failures
                 GROUP BY rule_code
-            )
-            INSERT INTO validation_rule_summary (
-                rule_code,
-                rejected_rows,
-                rejection_percentage,
-                excluded_revenue,
-                revenue_impact_percentage
             )
             SELECT
                 r.rule_code,
-
                 COALESCE(s.rejected_rows, 0) AS rejected_rows,
-
-                ROUND(
-                    COALESCE(s.rejected_rows, 0) * 100.0
-                    / NULLIF(v.total_rows, 0),
-                    2
-                ) AS rejection_percentage,
-
+                ROUND(COALESCE(s.rejected_rows, 0) * 100.0
+                      / NULLIF(t.total_rows, 0), 2) AS rejection_percentage,
                 COALESCE(s.excluded_revenue, 0) AS excluded_revenue,
-
-                ROUND(
-                    COALESCE(s.excluded_revenue, 0) * 100.0
-                    / NULLIF(v.total_revenue, 0),
-                    2
-                ) AS revenue_impact_percentage
-
+                ROUND(COALESCE(s.excluded_revenue, 0) * 100.0
+                      / NULLIF(t.total_revenue, 0), 2)
+                    AS revenue_impact_percentage,
+                CURRENT_TIMESTAMP AS run_timestamp
             FROM all_rules r
-            LEFT JOIN rule_stats s
-                ON r.rule_code = s.rule_code
-            CROSS JOIN validation_totals v
+            LEFT JOIN rule_stats s USING (rule_code)
+            CROSS JOIN totals t
             ORDER BY r.rule_code
         """)
+
+        print("Per-rule rejection and revenue summaries generated.")
+
+        reconcile(con)
 
         con.execute("COMMIT")
         print("Validation results committed successfully.")
@@ -236,18 +153,39 @@ def validate_trips(con):
         con.execute("ROLLBACK")
         raise
 
-    print("Clean and quarantine tables populated.")
-    print("Monthly validation logs generated.")
-    print("Per-rule rejection and revenue summaries generated.")
+
+def reconcile(con):
+    """Fail the run unless every fact row is in exactly one output table."""
+
+    fact, clean, quarantined, bad_months = con.execute("""
+        SELECT
+            (SELECT COUNT(*) FROM fact_trips),
+            (SELECT COUNT(*) FROM clean_trips),
+            (SELECT COUNT(*) FROM quarantine_trips),
+            (SELECT COUNT(*) FROM validation_log
+             WHERE rows_in <> rows_loaded + rows_quarantined)
+    """).fetchone()
+
+    print(f"\nFact trips:       {fact:,}")
+    print(f"Clean trips:      {clean:,} ({clean / max(fact, 1):.2%})")
+    print(f"Quarantine trips: {quarantined:,} ({quarantined / max(fact, 1):.2%})")
+
+    if clean + quarantined != fact or bad_months:
+        raise RuntimeError(
+            f"Reconciliation failed: {clean:,} clean + {quarantined:,} "
+            f"quarantined != {fact:,} fact rows "
+            f"({bad_months} months out of balance)"
+        )
+
+    print("Reconciliation: PASS (rows in = loaded + quarantined)")
 
 
 def main():
-    con = duckdb.connect(str(DB_PATH))
+    print(f"Warehouse: {DB_PATH}")
+    con = connect()
 
     try:
-        create_validation_tables(con)
         validate_trips(con)
-
         print("\nData validation completed successfully.")
 
     finally:
