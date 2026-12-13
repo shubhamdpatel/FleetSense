@@ -236,9 +236,9 @@ Demand was substantially lower around Christmas. December 27 Night Shift showed 
 The following charts were generated using the existing metrics functions
 and 2025 clean trip data.
 
-1. [Hourly Seasonality](../charts/hourly_seasonality.png)
-2. [Weekday Seasonality](../charts/weekday_seasonality.png)
-3. [Monthly Seasonality](../charts/monthly_seasonality.png)
-4. [Day Shift Top and Bottom Zones](../charts/top_bottom_zones_day.png)
-5. [Night Shift Top and Bottom Zones](../charts/top_bottom_zones_night.png)
-6. [Daily Demand Anomalies](../charts/daily_demand_anomalies.png)
+1. [Hourly Seasonality](charts/hourly_seasonality.png)
+2. [Weekday Seasonality](charts/weekday_seasonality.png)
+3. [Monthly Seasonality](charts/monthly_seasonality.png)
+4. [Day Shift Top and Bottom Zones](charts/top_bottom_zones_day.png)
+5. [Night Shift Top and Bottom Zones](charts/top_bottom_zones_night.png)
+6. [Daily Demand Anomalies](charts/daily_demand_anomalies.png)

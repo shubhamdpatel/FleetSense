@@ -88,7 +88,7 @@ table_exists = con.execute("""
 if not table_exists:
     st.error(
         "Dashboard summary table not found. "
-        "Please run build_dashboard_summary.py first."
+        "Please run `make pipeline` first."
     )
     con.close()
     st.stop()

@@ -22,8 +22,12 @@ FleetSense is a taxi operations analytics project focused on analyzing NYC Yello
 ```text
 FleetSense/
 ├── pipeline/
+│   ├── download.py
 │   ├── ingest.py
-│   └── validate.py
+│   ├── validate.py
+│   ├── build_dashboard_summary.py
+│   ├── build_deployment_db.py
+│   └── run_pipeline.py
 ├── sql/
 │   └── warehouse/
 │       ├── facts.sql
@@ -32,6 +36,7 @@ FleetSense/
 ├── metrics/
 │   └── metrics.py
 ├── notebooks/
+│   └── generate_charts.py
 ├── dashboard/
 │   ├── app.py
 │   └── pages/
@@ -47,12 +52,14 @@ FleetSense/
 │   ├── reference/
 │   │   └── taxi_zone_lookup.csv
 │   └── warehouse/
-├── charts/
+├── docs/
+│   └── charts/
 ├── .github/
 │   └── workflows/
 │       └── ci.yml
-├── build_dashboard_summary.py
-├── generate_charts.py
+├── Makefile
+├── pyproject.toml
+├── uv.lock
 ├── requirements.txt
 ├── README.md
 └── .gitignore
@@ -185,7 +192,7 @@ It also generates:
 After validation completes, run:
 
 ```bash
-python build_dashboard_summary.py
+python -m pipeline.build_dashboard_summary
 ```
 
 This creates pre-aggregated DuckDB summary tables used by the dashboard to improve query performance.
@@ -201,7 +208,7 @@ python -m pytest tests/ -v
 ### 9. Generate analytical charts (optional)
 
 ```bash
-python generate_charts.py
+make charts
 ```
 
 This generates charts for demand seasonality, zone comparisons, anomalies, and revenue analysis.
@@ -261,7 +268,7 @@ MTA tax and tips are excluded from this calculation. Tips are reported separatel
 - `data/raw/` – Original downloaded taxi trip datasets.
 - `data/reference/` – Reference data such as the taxi zone lookup CSV.
 - `data/warehouse/` – DuckDB database and temporary processing files.
-- `charts/` – Generated analytical charts.
+- `docs/charts/` – Generated analytical charts.
 
 **Important:** Raw datasets, DuckDB database files, and temporary warehouse files should not be committed to Git.
 
@@ -271,8 +278,10 @@ MTA tax and tips are excluded from this calculation. Tips are reported separatel
 |---|---|
 | `pipeline/ingest.py` | Loads source taxi trip data into the warehouse. |
 | `pipeline/validate.py` | Validates trips and creates clean, quarantine, and validation summary tables. |
-| `build_dashboard_summary.py` | Builds pre-aggregated dashboard summary tables. |
-| `generate_charts.py` | Generates analytical charts. |
+| `pipeline/build_dashboard_summary.py` | Builds pre-aggregated dashboard summary tables. |
+| `pipeline/build_deployment_db.py` | Builds the compact database for the deployed dashboard. |
+| `pipeline/run_pipeline.py` | Runs every pipeline step in order (`make pipeline`). |
+| `notebooks/generate_charts.py` | Generates analytical charts (exploration). |
 | `metrics/metrics.py` | Contains reusable analytical metric functions. |
 | `dashboard/app.py` | Runs the main Streamlit dashboard. |
 

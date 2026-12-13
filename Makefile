@@ -3,7 +3,7 @@
 # project's locked environment through `uv run`.
 
 .DEFAULT_GOAL := help
-.PHONY: help install lock lint lint-fix test coverage check pipeline rebuild run clean
+.PHONY: help install lock lint lint-fix test coverage check pipeline rebuild charts run clean
 
 RUN := uv run
 
@@ -36,6 +36,9 @@ pipeline: ## Download and load new months only (incremental)
 
 rebuild: ## Delete the warehouse and rebuild everything from raw data
 	$(RUN) python -m pipeline.run_pipeline --fresh
+
+charts: ## Regenerate the exploration charts in docs/charts
+	$(RUN) python -m notebooks.generate_charts
 
 run: ## Start the Streamlit dashboard
 	$(RUN) streamlit run dashboard/app.py

@@ -7,7 +7,7 @@ Shift is part of the grain so Day and Night are never blended
 (client rule: Day 06:00-21:59, Night 22:00-05:59, by pickup time).
 Dashboard queries that ignore shift simply SUM across it.
 
-Run after pipeline/validate.py, then run build_deployment_db.py
+Run after pipeline/validate.py, then run pipeline/build_deployment_db.py
 to refresh the compact database used by the deployed dashboard.
 """
 
@@ -16,7 +16,7 @@ from pathlib import Path
 
 import duckdb
 
-PROJECT_ROOT = Path(__file__).resolve().parent
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DB_PATH = Path(os.getenv(
     "FLEETSENSE_WAREHOUSE",
     PROJECT_ROOT / "data" / "warehouse" / "fleetsense.duckdb",

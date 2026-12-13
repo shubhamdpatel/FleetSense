@@ -97,7 +97,7 @@ if missing_tables:
     st.error(
         "Required dashboard summary tables are missing: "
         + ", ".join(missing_tables)
-        + ". Run build_dashboard_summary.py first."
+        + ". Run `make pipeline` first."
     )
     con.close()
     st.stop()

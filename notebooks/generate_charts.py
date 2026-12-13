@@ -14,9 +14,9 @@ from metrics.metrics import (
     get_zone_revenue_comparison,
 )
 
-PROJECT_ROOT = Path(__file__).resolve().parent
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DB_PATH = PROJECT_ROOT / "data" / "warehouse" / "fleetsense.duckdb"
-CHART_DIR = PROJECT_ROOT / "charts"
+CHART_DIR = PROJECT_ROOT / "docs" / "charts"
 
 CHART_DIR.mkdir(exist_ok=True)
 
