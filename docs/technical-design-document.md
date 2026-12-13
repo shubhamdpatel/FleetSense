@@ -1,365 +1,745 @@
-# FleetSense – Phase 1 Technical Design Document
+FLEETSENSE
 
-**Project:** FleetSense – Data Foundation and Operations Analytics  
-**Phase:** Phase 1  
-**Version:** 1.0 – Draft for Mentor Review  
-**Prepared by:** FleetSense Team  
-**Technology:** Python, DuckDB, Parquet, Pandas, SQL, Streamlit
+Phase 2 – Technical Design Document
 
-> **Document status:** Draft for mentor review. The assigned client-specific business question, any client-specific operating rules, and the final revenue calculation must be checked against the Team Workspace and confirmed with the mentor before they are treated as final.
+Forecasting Models and Prediction Service
+
+Organization: LogicVeda Technologies
+Project: FleetSense – Demand Forecasting and Operations Analytics Platform
+Client: MetroCab (Fictional Client)
+Prepared by: Shravani Mamile
+Mentor: Chandan Mishra
+Phase: Phase 2
+Version: 2.0 – Technical Design
+PRD Reference: LV-DS-FLEETSENSE-P2 – Version 1.0
+Project Duration: 7 December 2026 – 7 January 2027
+Target Release: v2.0.0
+Document Status: Draft for Mentor Review and Approval
 
 ---
 
-## 1. Project Overview
+Document Control
 
-The objective of FleetSense Phase 1 is to build a reliable data foundation for taxi trip analysis and operations reporting.
+Field| Details
+Document Name| FleetSense Phase 2 Technical Design
+Project Owner| FleetSense Team
+Prepared By| Shravani Mamile
+Mentor| Chandan Mishra
+Version| 2.0
+Release Version| v2.0.0
+Review Status| Pending Mentor Approval
 
-The project will use NYC Yellow Taxi trip records to create a structured data warehouse, validate and clean trip records, define consistent business metrics, and analyze demand and revenue patterns by time and pickup zone.
+Revision History
 
-The expected outputs include a reproducible data pipeline, cleaned and structured warehouse tables, exploratory analysis, an interactive Streamlit dashboard, and a findings report for a non-technical operations audience.
+Version| Description
+1.0| Phase 1 Technical Design
+2.0| Phase 2 Forecasting and Prediction Service Design
 
-## 2. Data Sources
+---
 
-### 2.1 Source datasets
+1. Executive Summary
+
+FleetSense is a taxi demand forecasting and operations analytics platform designed to help transportation companies understand demand patterns and improve operational planning.
+
+Phase 1 established the data foundation using NYC Yellow Taxi trip records, Parquet, DuckDB, Python and Streamlit.
+
+Phase 2 extends this foundation by introducing forecasting models and a prediction service.
+
+The main objective is to forecast hourly taxi demand for individual pickup zones for the next seven days. These forecasts will help MetroCab dispatchers identify areas with higher expected demand and make better vehicle allocation decisions.
+
+The Phase 2 implementation includes:
+
+- Historical data processing and feature engineering.
+- Seasonal-naive baseline forecasting.
+- Comparison of at least two model families.
+- Rolling-origin backtesting.
+- Top-10 pickup-zone ranking for four-hour shifts.
+- Prediction intervals and coverage evaluation.
+- MLflow experiment tracking.
+- FastAPI prediction service.
+- Model documentation and evaluation reports.
+
+The system will use a reproducible and testable architecture, ensuring that forecasting results are reliable and that future information does not leak into model training.
+
+2. Project Overview
+
+2.1 Background
+
+Taxi demand changes based on time, location, weekdays, weekends, holidays and other operational conditions.
+
+Without accurate demand forecasts, dispatchers may find it difficult to identify where vehicles will be needed during upcoming shifts.
+
+FleetSense addresses this challenge by analysing historical trip records and forecasting future hourly demand by pickup zone.
+
+2.2 Business Problem
+
+MetroCab operates taxi and ride-hailing services in New York City.
+
+The operations team needs to understand:
+
+- Which pickup zones will have high demand?
+- Which areas will require more vehicles?
+- How will demand change during different hours?
+- Which zones will be busiest during upcoming four-hour shifts?
+- How reliable are the forecasts?
+
+The platform will provide forecast information to support these decisions.
+
+2.3 Project Objectives
+
+1. Forecast taxi demand for each pickup zone.
+2. Generate forecasts for the next seven days.
+3. Compare machine learning models with a seasonal-naive baseline.
+4. Evaluate forecast accuracy using chronological backtesting.
+5. Identify the Top-10 busiest zones for four-hour shifts.
+6. Provide prediction intervals to communicate uncertainty.
+7. Track experiments and model versions.
+8. Develop a prediction API using FastAPI.
+
+2.4 Success Criteria
+
+The project will be considered ready for release when:
+
+- The feature pipeline is tested.
+- The seasonal-naive baseline is evaluated.
+- At least two model families are compared.
+- At least three backtesting folds are completed.
+- Experiments are tracked in MLflow.
+- The prediction API returns validated seven-day forecasts.
+- Top-10 rankings are checked against actual results.
+- CR-2 interval coverage is evaluated.
+- CI checks pass on the release tag.
+
+3. Project Scope
+
+3.1 In Scope
+
+- Data preparation and feature engineering.
+- Lag and rolling-window calculations.
+- Calendar and public-holiday features.
+- Baseline forecasting.
+- Machine learning model comparison.
+- Rolling-origin backtesting.
+- Zone-level forecasting.
+- Four-hour shift aggregation.
+- Top-10 zone ranking.
+- Prediction intervals.
+- MLflow tracking.
+- FastAPI development.
+- Automated testing.
+- Documentation and release preparation.
+
+3.2 Out of Scope
+
+- Deep-learning models.
+- Real-time streaming data ingestion.
+- Paid cloud forecasting services.
+- Driver-level personal performance tracking.
+- Individual passenger identification.
+
+4. Functional Requirements
+
+ID| Requirement| Description
+FR-2.01| Feature Pipeline| Build tested lag, rolling and calendar features per zone and hour, including public-holiday flags.
+FR-2.02| Baselines| Score a seasonal-naive baseline first and report it beside every model.
+FR-2.03| Models| Compare at least two model families.
+FR-2.04| Backtesting| Perform rolling-origin evaluation over at least three folds.
+FR-2.05| Experiment Tracking| Log parameters, data version, metrics and model artefacts in MLflow.
+FR-2.06| Prediction API| Develop a FastAPI service returning a seven-day hourly forecast for a zone.
+FR-2.07| Model Card| Document intended use, training data, performance and known weaknesses.
+FR-2.08| Client Requirement| Return the Top-10 zones for a four-hour shift and compare them against actual Top-10 zones.
+CR-2| Change Request| Provide shift-level forecasts with prediction intervals and report empirical coverage.
+
+5. System Architecture
+
+5.1 Architecture Overview
+
+FleetSense Phase 2 will extend the Phase 1 data pipeline with forecasting and model-serving components.
+
+Main Components
+
+1. Data Source Layer
+2. Data Processing Layer
+3. Feature Engineering Layer
+4. Forecasting Layer
+5. Model Evaluation Layer
+6. Experiment Tracking Layer
+7. Prediction API Layer
+8. Dashboard and Reporting Layer
+
+5.2 Architecture Flow
+
+NYC TLC Parquet Data
+
+↓
+
+Python Data Ingestion
+
+↓
+
+DuckDB Warehouse and Validated Data
+
+↓
+
+Feature Engineering
+
+↓
+
+Seasonal-Naive Baseline and Candidate Models
+
+↓
+
+Rolling-Origin Backtesting
+
+↓
+
+MLflow Experiment Tracking
+
+↓
+
+Selected Model Artefact
+
+↓
+
+FastAPI Prediction Service
+
+↓
+
+Streamlit Dashboard and Operations Reports
+
+5.3 Technology Stack
+
+Component| Technology
+Programming Language| Python
+Data Processing| Pandas
+Data Storage| Parquet
+Query Engine| DuckDB
+SQL Processing| SQL
+Feature Engineering| Python and Pandas
+Baseline and ML Models| Approved statistical and machine learning libraries
+Gradient Boosting Candidate| LightGBM or approved alternative
+Experiment Tracking| MLflow
+API Framework| FastAPI
+Dashboard| Streamlit
+Testing| Pytest
+Code Quality| Ruff
+Version Control| Git and GitHub
+CI/CD| GitHub Actions
+
+6. Data Sources and Data Preparation
+
+6.1 Data Sources
 
 The project uses the following datasets:
 
-1. **NYC TLC Yellow Taxi Trip Records**
-   - Monthly Parquet files.
-   - At least 12 consecutive months are required for Phase 1.
-   - Contains trip timestamps, pickup and drop-off locations, passenger details, distance, and fare information.
+1. NYC TLC Yellow Taxi Trip Records
 
-2. **NYC TLC Trip Record Data Dictionary**
-   - Used to understand the meaning of source fields and support validation and metric definitions.
+Monthly Parquet files containing:
 
-3. **NYC Taxi Zone Lookup**
-   - Used to map location IDs to boroughs, zone names, and service zones.
-
-### 2.2 Parquet Dataset Schema
-
-The project uses 12 consecutive months of NYC Yellow Taxi trip records in Parquet format. The following 20 columns represent the common schema identified during the initial inspection of the monthly files.
-
-| Category       | Columns                                                                                                                                |
-| -------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| Trip details   | `VendorID`, `passenger_count`, `trip_distance`                                                                                         |
-| Timestamps     | `tpep_pickup_datetime`, `tpep_dropoff_datetime`                                                                                        |
-| Locations      | `PULocationID`, `DOLocationID`                                                                                                         |
-| Fare and total | `fare_amount`, `total_amount`                                                                                                          |
-| Charges        | `extra`, `mta_tax`, `tip_amount`, `tolls_amount`, `improvement_surcharge`, `congestion_surcharge`, `Airport_fee`, `cbd_congestion_fee` |
-| Other details  | `RatecodeID`, `store_and_fwd_flag`, `payment_type`                                                                                     |
-
-**Schema details:**
-
-- Total columns in the identified schema: 20.
-- The ingestion pipeline will validate the schema of all 12 monthly files before combining and processing them.
-- Any missing, additional, or changed columns will be identified and handled through documented schema validation rules.
-
-
-### 2.3 Data ingestion approach
-
-- Provide a Python script to download the required monthly Yellow Taxi Parquet files.
-- Store original files in the raw data directory.
-- Read and process Parquet files using DuckDB.
-- Support incremental ingestion so rerunning the pipeline does not create duplicate records.
-- Verify downloaded file integrity and record counts.
-- Load the Taxi Zone Lookup for location mapping.
-- Keep raw data files out of the Git repository.
-
-## 3. Data Validation and Cleaning
-
-Data validation will run before records are used in downstream warehouse models and analysis.
-
-The validation process will check:
-
-- Required pickup and drop-off timestamps are present.
-- Drop-off timestamp is later than pickup timestamp.
-- Fare values are checked for invalid negative amounts according to documented business rules.
-- Trip distance and passenger values are checked against documented validation rules.
-- Pickup and drop-off location IDs are checked against the Taxi Zone Lookup.
-- Monthly file schemas are checked for missing, additional, or type-changed columns.
-- Duplicate records are identified and handled consistently.
-
-Invalid records will be kept separately in a quarantine dataset with a reason code describing the validation failure. The team will document which records are rejected, retained, or handled as exceptions.
-
-## 4. Warehouse Model
-
-The warehouse will use DuckDB for analytical queries and Parquet for columnar data storage.
-
-### 4.1 `fact_trips`
-
-Stores validated individual trip records.
-
-Proposed fields:
-
-- Trip identifier or documented deduplication key.
-- `VendorID`.
-- Pickup and drop-off timestamps.
-- Pickup and drop-off location IDs.
+- Pickup datetime.
+- Drop-off datetime.
+- Pickup location ID.
+- Drop-off location ID.
 - Passenger count.
 - Trip distance.
 - Fare amount.
-- Extra charge.
-- MTA tax.
 - Tip amount.
-- Tolls amount.
-- Improvement surcharge.
-- Congestion surcharge.
-- Airport fee.
-- CBD congestion fee.
-- Total amount.
-- Trip duration in minutes.
+- Tolls and surcharge information.
 
-The individual fare and charge components will be retained so that revenue calculations can be defined transparently and recalculated if the approved business definition changes.
+2. NYC TLC Data Dictionary
 
-### 4.2 `dim_zones`
+Used to understand source-column meanings and data definitions.
 
-Stores taxi zone reference information.
+3. NYC Taxi Zone Lookup
 
-Proposed fields:
+Used to map location IDs to boroughs, zone names and service zones.
 
-- Location ID.
-- Borough.
-- Zone name.
-- Service zone.
+6.2 Data Preparation
 
-This dimension will support pickup- and drop-off-zone analysis.
+The following steps will be performed:
 
-### 4.3 `dim_calendar`
+1. Read validated trip data from the Phase 1 warehouse.
+2. Check the required columns.
+3. Convert timestamps to the agreed hourly convention.
+4. Aggregate valid trips by pickup zone and hour.
+5. Build a continuous hourly index for each zone.
+6. Identify missing hourly records.
+7. Distinguish confirmed zero-demand periods from missing source coverage.
+8. Store processed features in a reproducible format.
 
-Stores calendar-date attributes and shift classification.
+6.3 Forecast Target
 
-**Grain:** One row per calendar date per shift.
+The target variable is:
 
-Proposed fields:
+"trip_count"
 
-- Date.
-- Day of month.
-- Weekday.
+It represents the number of valid taxi trips beginning in a particular pickup zone during a particular hour.
+
+Field| Description
+pickup_hour| Hourly pickup timestamp
+PULocationID| Pickup zone identifier
+trip_count| Number of valid trips
+data_version| Source data version
+
+Forecast Horizon: 168 hourly steps, equivalent to seven days.
+
+7. Feature Engineering
+
+Feature engineering converts historical demand and calendar information into model inputs.
+
+All features must use information available at the forecast origin.
+
+7.1 Lag Features
+
+Lag features represent previous demand values.
+
+Feature| Description
+lag_1| Demand one hour earlier
+lag_2| Demand two hours earlier
+lag_24| Demand 24 hours earlier
+lag_48| Demand 48 hours earlier
+lag_168| Demand one week earlier
+
+7.2 Rolling Features
+
+Rolling features summarize historical demand.
+
+- Previous 24-hour average.
+- Previous 48-hour average.
+- Previous 168-hour average.
+- Rolling sum.
+- Rolling standard deviation.
+
+The target series must be shifted appropriately before calculating rolling features to prevent leakage.
+
+7.3 Calendar Features
+
+- Hour of the day.
+- Day of the week.
+- Day of the month.
 - Month.
-- Year.
-- Day name.
-- Month name.
-- Shift (`Day` or `Night`).
+- Weekend indicator.
+- Public-holiday indicator.
 
-The calendar covers January 1 to December 31, 2025, with two rows per date: one for Day and one for Night.
+7.4 Zone Features
 
-Shift classification is based on the trip pickup time:
+- Pickup Zone ID.
+- Zone group.
+- Historical zone demand.
 
-- **Night:** 22:00–05:59.
-- **Day:** 06:00–21:59.
+7.5 Feature Validation
 
-When joining trip records to this dimension, both the calendar date and shift must be used to avoid duplicating trip records.
+Automated tests must verify:
 
-### 4.4 `hourly_demand`
+- Correct lag alignment.
+- Rolling-window boundaries.
+- Calendar feature values.
+- Holiday flags.
+- Missing-value handling.
+- Zone grouping.
+- No future information in features.
 
-Stores aggregated taxi demand by pickup date, shift, pickup hour, and pickup zone.
+7.6 Multi-Step Forecasting
 
-Proposed fields:
+The forecasting pipeline must define how future lag and rolling features are generated when actual future demand is unavailable.
 
-- Trip date.
-- Shift (`Day` or `Night`).
-- Pickup hour.
-- Pickup zone ID.
-- Total trips.
+Possible approaches include:
 
-Only valid trips with pickup timestamps between January 1, 2025, and January 1, 2026 (exclusive) are included.
+- Recursive forecasting.
+- Direct forecasting by horizon.
 
-Demand is calculated separately for Day and Night shifts. Daily totals are not blended across shifts.
+The selected approach must be documented and evaluated using the same chronological backtesting procedure.
 
-### 4.5 Data flow
+8. Baseline Forecasting
 
-**Raw monthly Parquet files → Schema and data validation → Clean trip data → DuckDB warehouse tables → Metrics and aggregations → EDA, dashboard, and findings report**
+8.1 Seasonal-Naive Baseline
 
-## 5. Metric Definitions
+The required baseline predicts demand using the same hour from the previous week.
 
-Business metrics are defined centrally in `metrics/metrics.py` and reused across SQL transformations, Python analysis, automated tests, and dashboard components.
+For example:
 
-All core metrics use validated records from `clean_trips` and are restricted to the 2025 reporting period.
+If the system needs to forecast demand for Monday at 10:00 AM, it uses the demand observed for the previous Monday at 10:00 AM.
 
-| Metric | Definition |
-|---|---|
-| Total Trips | Count of valid trip records. |
-| Base Fare Revenue | Sum of `fare_amount` for valid trips. |
-| Average Fare | Base fare revenue divided by total trips. |
-| Average Trip Duration | Average difference between drop-off and pickup timestamps, expressed in minutes. |
-| Total Trip Duration | Sum of trip durations in minutes. |
-| Hourly Demand | Count of valid trips grouped by pickup date, shift, pickup hour, and pickup zone. |
-| Utilization Proxy | Trip activity by zone, shift, and hour, used as an indicator of demand. |
+This provides a simple reference against which more advanced models can be compared.
 
-**Reporting period:** January 1, 2025, to December 31, 2025.
+8.2 Baseline Evaluation
 
-### 5.1 Client-specific analysis – Day and Night Shifts
+The baseline will be evaluated using:
 
-The client requires trips starting between 22:00 and 05:59 to be treated as a separate shift. Day and Night results must be reported separately because night drivers are planned using their own demand and performance figures.
+- MAE.
+- RMSE.
+- WAPE, with documented handling of zero denominators.
+- Segment-level forecasting errors.
 
-Shift classification is based on the pickup timestamp:
+The baseline must be reported beside every candidate model.
 
-| Shift | Pickup time |
-|---|---|
-| Night | 22:00–05:59 |
-| Day | 06:00–21:59 |
+9. Machine Learning Models
 
-The reporting date is the actual calendar date of pickup.
+At least two model families must be compared.
 
-The following requirements are implemented:
+9.1 Model 1 – Gradient Boosting
 
-- The `dim_calendar` table contains separate Day and Night rows for every date in 2025.
-- Hourly demand is grouped by pickup date, shift, hour, and pickup zone.
-- Core metrics are calculated separately for Day and Night.
-- SQL and Python metric calculations are cross-checked.
-- Automated tests verify shift boundaries and ensure that combined Day and Night trip counts match the total trip count.
+A gradient-boosting model such as LightGBM may be evaluated.
 
-### 5.1.1 Implemented 2025 shift metrics
+Potential inputs:
 
-The following results were calculated from the validated 2025 trip records.
+- Lag features.
+- Rolling features.
+- Calendar features.
+- Zone features.
 
-| Metric | Day | Night |
-|---|---:|---:|
-| Total Trips | 29,505,063 | 5,578,272 |
-| Base Fare Revenue | $581,435,025.79 | $112,926,172.67 |
-| Average Fare | $19.71 | $20.24 |
-| Average Trip Duration | 17.93 min | 15.14 min |
-| Total Trip Duration | 529,038,830.67 min | 84,436,128.33 min |
+Advantages:
 
-**Key observations:**
+- Can capture nonlinear relationships.
+- Works with structured tabular features.
+- Supports complex interactions between features.
 
-- Day trips account for approximately 84.1% of total trips.
-- Night trips account for approximately 15.9% of total trips.
-- Night average fare is approximately 2.7% higher than Day average fare.
-- Night trips have an average duration approximately 2.79 minutes shorter than Day trips.
+9.2 Model 2 – Statistical Time-Series Model
 
-These are descriptive comparisons, not measures of profit or driver productivity.
+A separate statistical forecasting model family will be evaluated.
 
-### 5.1.2 Utilization limitation
+The selected method must be appropriate for hourly seasonal demand and the available history.
 
-The available trip records do not establish how many vehicles were available or the total time each vehicle was available for service. Therefore, trip activity is described as a demand or activity proxy, not actual fleet utilization.
+The exact model and configuration require mentor approval.
 
-### 5.1.3 Implementation and validation
+9.3 Model Comparison
 
-The shift-specific metric logic is implemented in:
-
-- `metrics/metrics.py`
-- `sql/warehouse/dimensions.sql`
-- `sql/warehouse/hourly_demand.sql`
-- `tests/test_metrics.py`
-
-Validation results:
-
-- Calendar dimension: 730 rows (365 dates × 2 shifts).
-- Day trips: 29,505,063.
-- Night trips: 5,578,272.
-- Combined trips: 35,083,335.
-- Automated tests: 6 passed.
-
-The combined Day and Night trip count matches the total valid 2025 trip count.
-
-### 5.2 CR-1: Revenue with and without tolls and surcharges
-
-CR-1 requires the team to report revenue with and without tolls and surcharges and analyze the difference by zone.
-
-The inspected source schema contains these potentially relevant fields:
-
-- `fare_amount`
-- `extra`
-- `mta_tax`
-- `tip_amount`
-- `tolls_amount`
-- `improvement_surcharge`
-- `total_amount`
-- `congestion_surcharge`
-- `Airport_fee`
-- `cbd_congestion_fee`
-
-The team will retain the individual components and confirm the exact calculation with the TLC data dictionary and mentor before implementation.
-
-The final metric specification must state:
-- Which amount is treated as the base revenue.
-- Which tolls and surcharge fields are included in the inclusive calculation.
-- Whether tips and taxes are included or excluded.
-- How null values are handled.
-- How the difference is calculated and grouped by pickup zone.
-
-The inclusive and exclusive calculations must use the same valid trip population so that the comparison is consistent. `total_amount` will not automatically be treated as the approved CR-1 revenue measure without confirming its composition and the required business definition.
-
-## 6. Exploratory Data Analysis
-
-Exploratory Data Analysis (EDA) will be performed on validated trip data.
-
-The analysis will cover:
-
-1. Trip demand by hour, weekday, and month.
-2. Highest- and lowest-demand pickup zones.
-3. Revenue patterns across zones and time periods.
-4. Trip duration and fare distributions.
-5. Unusual values and anomalies in the data.
-6. Relevant comparisons required by the assigned client question.
-7. Day and Night demand comparisons.
-8. Hourly demand patterns within each shift.
-9. Monthly and weekday/weekend demand comparisons by shift.
-10. Highest- and lowest-demand pickup zones separately for Day and Night.
-11. Revenue and trip-duration comparisons between Day and Night shifts.
-
-Anomalies will be investigated. Any exclusion, correction, or retention decision will be documented with its reason.
-
-## 7. Dashboard Design
-
-An interactive dashboard will be developed using Streamlit.
-
-The planned dashboard features are:
-
-- Date-range filter.
-- Pickup-zone filter.
-- Summary metrics such as total trips and approved revenue measures.
-- Zone-wise demand shown through a map or ranked table.
-- Hourly demand profiles.
-- CR-1 revenue comparison once the calculation is approved.
-- Client-specific views required by the assigned business question.
-
-Dashboard queries should meet the Phase 1 performance target of under two seconds for normal dashboard interactions.
-
-## 8. Risks and Mitigation
-
-| Risk | Mitigation |
-|---|---|
-| Large monthly datasets | Use Parquet and DuckDB for efficient analytical processing. |
-| Missing or invalid values | Apply documented validation rules and quarantine invalid records with reason codes. |
-| Duplicate records | Implement incremental ingestion and a documented duplicate-handling strategy. |
-| Invalid trip duration | Validate pickup and drop-off timestamps and investigate invalid durations. |
-| Unknown zone IDs | Validate location IDs against the Taxi Zone Lookup. |
-| Monthly schema differences | Inspect every monthly file and validate its schema before combining data. |
-| Incorrect revenue calculation | Retain individual fare components and obtain agreement on metric definitions before implementation. |
-| Incorrect client-specific logic | Verify the assigned business question and acceptance criteria in Team Workspace. |
-| Pipeline failures | Add logging, error handling, automated tests, and a documented rebuild command. |
-| Slow processing or dashboard queries | Use efficient Parquet/DuckDB queries and test against the Phase 1 performance targets. |
-
-## 9. Technology Stack
-
-| Area | Proposed technology |
-|---|---|
-| Programming language | Python 3.11+ |
-| Data processing | Pandas |
-| Data storage | Parquet |
-| Query engine | DuckDB |
-| Transformations | SQL and Python |
-| Data validation | Pandera or another mentor-approved validation approach |
-| Dashboard | Streamlit |
-| Testing | Pytest |
-| Version control | Git and GitHub |
-| Continuous integration | GitHub Actions |
-| Containerization | Docker |
-
-Dependency versions will be maintained in the project's dependency file. Any change to the proposed stack will be documented.
-
-## 10. Items for Mentor Review and Approval
-
-Please review and confirm the following before the team finalizes implementation:
-
-1. **Client requirement:** Is the client-specific business question in this document aligned with the team's assigned requirement in Team Workspace? The team will insert the exact wording and acceptance criteria.
-2. **Data coverage:** Are the selected 12 consecutive months appropriate? January, February, and March schemas have been compared and match; the remaining months still need schema checks.
-3. **Warehouse model:** Is the proposed fact and dimension structure suitable for the required Phase 1 analysis?
-4. **Metric definitions:** Are the proposed trip, fare, duration, demand, and utilization-proxy definitions appropriate?
-5. **CR-1 revenue:** Which fare, toll, surcharge, tax, and tip components should be included or excluded in each calculation?
-6. **Validation:** Are the proposed validation and quarantine rules appropriate?
-7. **Technology:** Is the proposed stack acceptable for the team's implementation?
-
-**Approval status:** Pending mentor review and approval.
+All models must be evaluated using:
+
+- The same forecast target.
+- The same time-based folds.
+- The same forecast horizon.
+- The same evaluation metrics.
+- The same segment definitions.
+
+The selected model should be based on reproducible evaluation results, not a single favourable validation period.
+
+10. Backtesting and Model Evaluation
+
+10.1 Why Backtesting Is Required
+
+Forecasting models must be evaluated using historical periods that occur after their training periods.
+
+Random train-test splitting is not appropriate for this time-series evaluation.
+
+10.2 Rolling-Origin Evaluation
+
+At least three chronological folds will be used.
+
+Fold| Training Period| Validation Period
+Fold 1| History before Origin 1| Next seven days
+Fold 2| History before Origin 2| Next seven days
+Fold 3| History before Origin 3| Next seven days
+
+Exact dates must be selected from complete available history and recorded in experiment metadata.
+
+10.3 Evaluation Metrics
+
+Metric| Meaning
+MAE| Average absolute difference between actual and predicted demand.
+RMSE| Error measure that gives greater weight to large misses.
+WAPE| Aggregate absolute error relative to actual demand.
+Precision@10| Share of predicted Top-10 zones also present in the actual Top 10.
+
+10.4 Segment-Level Evaluation
+
+Results will be reported:
+
+- Overall.
+- By zone group.
+- By hour band.
+- By high-, medium- and low-volume zone groups, where defined.
+
+The evaluation report must identify where a model performs worse than the baseline.
+
+11. Client-Specific Requirement – Top-10 Zone Ranking
+
+The Team Workspace specifies the following business rule:
+
+Forecasts must be produced as a rolling peak-hour ranking for each zone. The API must return the Top-10 zones for any given four-hour shift, and the ranking must be checked against the actual Top 10 in backtesting.
+
+11.1 Ranking Process
+
+1. Generate hourly forecasts for eligible pickup zones.
+2. Group forecast hours into the requested four-hour shift.
+3. Calculate the approved ranking score for each zone.
+4. Sort zones by forecast score.
+5. Return the Top 10 zones.
+6. Compare the predicted ranking against the actual Top 10 during backtesting.
+
+11.2 Ranking Output
+
+Field| Description
+rank| Position of the zone
+zone_id| Pickup zone ID
+forecast_score| Approved ranking score
+shift_start| Four-hour shift start
+shift_end| Four-hour shift end
+
+11.3 Ranking Validation
+
+The team will evaluate:
+
+- Predicted Top-10 zones.
+- Actual Top-10 zones.
+- Overlap count.
+- Precision@10.
+- Missed high-demand zones.
+
+Important: The exact rolling peak-hour definition, shift boundaries, timezone and tie-breaking method require mentor confirmation before implementation.
+
+12. CR-2 – Prediction Intervals and Shift Forecasts
+
+CR-2 requires shift-level forecasts with prediction intervals.
+
+12.1 Shift-Level Forecasting
+
+Hourly forecasts will be aggregated into the approved four-hour shift windows.
+
+The output will include:
+
+- Point forecast.
+- Lower prediction bound.
+- Upper prediction bound.
+- Shift identifier.
+- Pickup zone.
+
+12.2 Prediction Intervals
+
+Prediction intervals communicate the uncertainty around a forecast.
+
+For example, a forecast may provide:
+
+- Lower bound: 80 trips.
+- Point forecast: 100 trips.
+- Upper bound: 125 trips.
+
+These values are illustrative only, not actual FleetSense results.
+
+The interval-generation method must be selected and validated.
+
+12.3 Interval Coverage
+
+For each evaluated shift, the team will check whether the actual demand falls between the lower and upper bounds.
+
+The report will include:
+
+- Nominal interval level.
+- Empirical coverage.
+- Interval width.
+- Coverage by zone group.
+- Coverage by hour band.
+
+The nominal interval level and method require mentor approval.
+
+13. MLflow Experiment Tracking
+
+MLflow will be used to track forecasting experiments.
+
+13.1 Information to Track
+
+Item| Information
+Experiment ID| Unique experiment reference
+Run ID| Individual execution reference
+Model Type| Model family
+Parameters| Model configuration
+Data Version| Source dataset reference
+Feature Version| Feature-generation reference
+Metrics| MAE, RMSE, WAPE and segment results
+Backtesting| Fold definitions and results
+Model Artefact| Saved trained model
+Code Commit| Git commit reference
+
+13.2 Benefits
+
+- Reproducible experiments.
+- Model comparison.
+- Parameter tracking.
+- Version management.
+- Evaluation history.
+- Model artefact traceability.
+
+Large model binaries should not be committed directly to Git.
+
+14. Prediction API Design
+
+FastAPI will expose forecasting functionality to the dashboard and other approved consumers.
+
+14.1 API Endpoints
+
+Endpoint| Method| Purpose
+"/health"| GET| Health check
+"/version"| GET| API and model version
+"/forecast/{zone_id}"| GET| Seven-day hourly forecast
+"/forecast/top-zones"| GET| Top-10 zones for a four-hour shift
+
+These are proposed endpoint paths and should be confirmed during implementation.
+
+14.2 Forecast Response Fields
+
+Field| Description
+zone_id| Pickup zone identifier
+forecast_origin| Forecast generation time
+timestamp| Forecast hour or shift time
+horizon| Forecast step
+predicted_demand| Predicted trip count
+lower_bound| Lower prediction bound
+upper_bound| Upper prediction bound
+model_version| Model version
+data_version| Data version
+rank| Zone ranking
+score| Ranking score
+
+14.3 Input Validation
+
+The API must validate:
+
+- Zone identifiers.
+- Timestamp format.
+- Shift parameters.
+- Forecast horizon.
+- Model availability.
+
+Invalid requests must return clear error messages.
+
+14.4 Performance Requirement
+
+The PRD sets a target of less than 300 milliseconds at p95 for API response latency.
+
+Performance must be measured and documented in the test report.
+
+14.5 API Documentation
+
+FastAPI will provide OpenAPI documentation describing:
+
+- Available endpoints.
+- Request parameters.
+- Response fields.
+- Validation rules.
+- Error responses.
+
+15. Streamlit Dashboard Integration
+
+The Phase 1 Streamlit dashboard will be extended to support Phase 2 forecasting results.
+
+Proposed features:
+
+- Forecast date selection.
+- Pickup-zone selection.
+- Seven-day demand forecast.
+- Hourly demand chart.
+- Four-hour shift forecast.
+- Top-10 zone ranking.
+- Prediction intervals.
+- Model version information.
+- Forecast evaluation summary.
+
+The dashboard must distinguish historical actual demand from future predicted demand.
+
+16. Testing Strategy
+
+Testing is required throughout the Phase 2 development process.
+
+16.1 Unit Testing
+
+Unit tests will cover:
+
+- Feature calculations.
+- Lag features.
+- Rolling features.
+- Calendar features.
+- Holiday flags.
+- Forecast output generation.
+- Ranking calculations.
+- Prediction interval calculations.
+- API input validation.
+
+16.2 Integration Testing
+
+Integration tests will verify:
+
+- Warehouse-to-feature pipeline.
+- Feature-to-model pipeline.
+- Model-to-API integration.
+- API-to-dashboard integration.
+- MLflow tracking.
+
+16.3 Backtesting Tests
+
+The evaluation pipeline will verify:
+
+- Chronological fold order.
+- No overlap of future information into training.
+- Correct forecast horizon.
+- Baseline comparison.
+- Segment-level reporting.
+
+16.4 API Testing
+
+The API will be tested for:
+
+- Valid zone requests.
+- Invalid zone requests.
+- Missing parameters.
+- Unsupported forecast horizons.
+- Response structure.
+- Prediction interval fields.
+- Version endpoint.
+- Health endpoint.
+
+17. CI/CD and Release Management
+
+GitHub Actions will be used for automated checks.
+
+17.1 CI Checks
+
+The workflow should include:
+
+1. Automated tests using Pytest.
+2. Code quality checks using Ruff.
+3. Feature and metric validation.
+4. Secret scanning.
+5. Build and integration checks where configured.
+
+17.2 Git Workflow
+
+- "main": Stable release branch.
+- "development": Active integration branch.
+- Feature branches: Individual task development.
+- Pull requests: Review and merge changes.
+
+The release tag "v2.0.0" must have passing CI.
+
+17.3 Release Deliverables
+
+- Source code.
+- Model artefacts and references.
+- Evaluation report.
+- Model card.
+- Updated technical design.
+- Data quality report.
+- Test report.
+- Runbook.
+- Release notes.
+- Dashboard and API links.
+
+18. Non-Functional Requirements
+
+ID| Requirement| Acceptance Evidence
+NFR-01| Reproducibility| One command rebuilds required data and features.
+NFR-02| Data Quality| Validation before model processing.
+NFR-03| No Leakage| Time-based split and feature tests.
+NFR-04| Honest Evaluation| Baseline and segment comparison.
+NFR-05| Performance| 12 months processed under 15 minutes; API p95 under 300 ms.
+NFR-06| Testing| Unit tests for every transformation and feature.
+NFR-07| Traceability| Data versions and MLflow records.
+NFR-08| Security| No secrets in Git.
+NFR-09| Documentation| Model card, runbook, data dictionary and release notes.
+
+Performance targets must be measured in a documented environment.
+
+19. Risks and Mitigation
+
+Risk| Impact| Mitigation
+Data Leakage| Misleading model accuracy| Chronological splits and leakage tests
+Sparse Zones| Unstable forecasts| Zone grouping and documented limi
