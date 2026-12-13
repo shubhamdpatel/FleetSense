@@ -1,0 +1,79 @@
+name: Story
+description: A unit of Phase 2 work for the project board. Every story needs an owner, acceptance criteria and a test.
+title: "[Story] "
+labels: ["story"]
+body:
+  - type: dropdown
+    id: role
+    attributes:
+      label: Role
+      description: The PRD Section 8 role this story belongs to.
+      options:
+        - Data engineer
+        - Analyst
+        - Machine-learning engineer
+        - Platform engineer (shared)
+    validations:
+      required: true
+
+  - type: dropdown
+    id: owner
+    attributes:
+      label: Owner
+      description: The intern who owns this story end to end. Also set them as the assignee.
+      options:
+        - Shubham Patel (@shubhamdpatel)
+        - Shravani Mamile (@shravanimamile-ctrl)
+        - Priyanka (@goudoorpriyanka-dotcom)
+    validations:
+      required: true
+
+  - type: input
+    id: requirement
+    attributes:
+      label: Requirement
+      description: The PRD items this story delivers.
+      placeholder: e.g. FR-2.02, NFR-04
+    validations:
+      required: true
+
+  - type: textarea
+    id: story
+    attributes:
+      label: Story
+      description: What is delivered and why.
+      placeholder: As <who>, I need <what>, so that <why>.
+    validations:
+      required: true
+
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: Checkable conditions. The story is done only when all are met.
+      placeholder: |
+        - [ ] ...
+        - [ ] ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: test
+    attributes:
+      label: Test
+      description: The automated test or reproducible check that proves the criteria.
+      placeholder: |
+        - tests/test_<module>.py::test_<case>
+        - make <target> shows ...
+    validations:
+      required: true
+
+  - type: dropdown
+    id: sprint
+    attributes:
+      label: Sprint
+      options:
+        - "Sprint 1 (7 to 20 Dec 2026)"
+        - "Sprint 2 (21 Dec 2026 to 7 Jan 2027)"
+    validations:
+      required: true
