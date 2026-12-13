@@ -1,0 +1,3 @@
+# Make requires LF line endings in recipes; keep it LF on every OS.
+Makefile text eol=lf
+*.sh     text eol=lf

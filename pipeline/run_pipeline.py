@@ -26,10 +26,13 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-import build_dashboard_summary  # noqa: E402
-import build_deployment_db  # noqa: E402
-from pipeline import download, ingest, validate  # noqa: E402
-
+from pipeline import (  # noqa: E402
+    build_dashboard_summary,
+    build_deployment_db,
+    download,
+    ingest,
+    validate,
+)
 
 SQL_DIR = PROJECT_ROOT / "sql" / "warehouse"
 SQL_MODELS = ["dimensions.sql", "hourly_demand.sql"]

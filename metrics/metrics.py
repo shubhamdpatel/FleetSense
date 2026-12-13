@@ -14,7 +14,6 @@ from typing import Any
 
 import duckdb
 
-
 SOURCE_TABLE = "clean_trips"
 
 START_DATE = "2025-01-01"

@@ -9,21 +9,23 @@ FleetSense is a taxi operations analytics project focused on analyzing NYC Yello
 
 ## Tech Stack
 
-- Python 3.13
-- Pandas
-- DuckDB
-- PyArrow
-- Streamlit
-- Matplotlib
-- Pytest
+- Python 3.11 or later, with dependencies locked by uv (`pyproject.toml`, `uv.lock`)
+- DuckDB, Pandas, PyArrow
+- Streamlit, Matplotlib
+- pytest, ruff, GitHub Actions (with gitleaks secret scanning)
+- GNU Make as the single command entry point
 
 ## Project Structure
 
 ```text
 FleetSense/
 ├── pipeline/
+│   ├── download.py
 │   ├── ingest.py
-│   └── validate.py
+│   ├── validate.py
+│   ├── build_dashboard_summary.py
+│   ├── build_deployment_db.py
+│   └── run_pipeline.py
 ├── sql/
 │   └── warehouse/
 │       ├── facts.sql
@@ -32,6 +34,7 @@ FleetSense/
 ├── metrics/
 │   └── metrics.py
 ├── notebooks/
+│   └── generate_charts.py
 ├── dashboard/
 │   ├── app.py
 │   └── pages/
@@ -47,12 +50,14 @@ FleetSense/
 │   ├── reference/
 │   │   └── taxi_zone_lookup.csv
 │   └── warehouse/
-├── charts/
+├── docs/
+│   └── charts/
 ├── .github/
 │   └── workflows/
 │       └── ci.yml
-├── build_dashboard_summary.py
-├── generate_charts.py
+├── Makefile
+├── pyproject.toml
+├── uv.lock
 ├── requirements.txt
 ├── README.md
 └── .gitignore
@@ -60,9 +65,12 @@ FleetSense/
 
 ## Prerequisites
 
-- Python 3.13 or higher
+- Python 3.11 or later
 - Git
 - VS Code (recommended)
+
+Everything else (uv, make, ruff, pytest) is installed inside the project's
+`.venv`; nothing is installed globally.
 
 ## Getting Started
 
@@ -80,7 +88,7 @@ git checkout development
 git pull origin development
 ```
 
-### 2. Create a virtual environment
+### 2. Create and activate the virtual environment
 
 **Windows (PowerShell):**
 
@@ -89,6 +97,8 @@ python -m venv .venv
 .venv\Scripts\Activate.ps1
 ```
 
+**Windows (Git Bash):** `source .venv/Scripts/activate`
+
 **macOS / Linux:**
 
 ```bash
@@ -96,23 +106,44 @@ python3 -m venv .venv
 source .venv/bin/activate
 ```
 
-### 3. Install dependencies
+Activate the environment in every new terminal before running the commands below.
+
+### 3. Install uv and make into the environment
 
 ```bash
-python -m pip install --upgrade pip
-python -m pip install -r requirements.txt
+python -m pip install uv
 ```
+
+`make` is built into macOS and Linux. On Windows it is not a Python package, so
+copy `make.exe` from the GNU Make 4.4.1 build at
+[ezwinports](https://sourceforge.net/projects/ezwinports/files/) (`bin/make.exe`
+in `make-4.4.1-without-guile-w32-bin.zip`) into `.venv\Scripts\`. It is then
+available only while the environment is active. Recreating `.venv` means
+copying it in again.
+
+### 4. Install the locked dependencies
+
+```bash
+make install    # uv sync --locked: makes .venv match uv.lock exactly
+make help       # lists every command
+```
+
+`make install` fails if `uv.lock` is out of date with `pyproject.toml`.
+To add or upgrade a package, edit `pyproject.toml` (or run `uv add <package>`),
+then run `make lock` and commit both `uv.lock` and `requirements.txt`.
+`requirements.txt` is generated from the lock for Streamlit Community Cloud;
+do not edit it by hand.
 
 ### Rebuild everything with one command
 
 From the project root:
 
 ```bash
-python -m pipeline.run_pipeline            # incremental: loads only new data
-python -m pipeline.run_pipeline --fresh    # delete the warehouse, rebuild from raw data
+make pipeline    # incremental: loads only new data
+make rebuild     # delete the warehouse, rebuild from raw data
 ```
 
-(`make pipeline` and `make rebuild` run the same commands where `make` is installed.)
+These run `python -m pipeline.run_pipeline` (with `--fresh` for `make rebuild`).
 
 The command runs, in order: download (with integrity checks) → ingest →
 validate → SQL models (`dim_calendar`, `hourly_demand`) → dashboard summaries →
@@ -127,9 +158,9 @@ Measured on 13 Dec 2026 (4-core laptop, 12 GB RAM, 5400 rpm hard disk), full
 `--fresh` rebuild of 12 months / 48.7M trips: **14.6 minutes**
 (ingest 417 s, validate 399 s, models 20 s, summaries 32 s, download check 9 s).
 
-Steps 4–7 below describe what the command does, if you need to run one step on its own.
+Steps 5–8 below describe what the command does, if you need to run one step on its own.
 
-### 4. Prepare the dataset
+### 5. Prepare the dataset
 
 Run `python -m pipeline.download` to download the NYC Yellow Taxi 2025 monthly
 Parquet files and the zone lookup. Each file's size, Parquet row count and
@@ -150,7 +181,7 @@ data/reference/taxi_zone_lookup.csv
 
 Make sure the required folders and files are present before starting ingestion.
 
-### 5. Run data ingestion
+### 6. Run data ingestion
 
 From the project root, run:
 
@@ -160,7 +191,7 @@ python pipeline/ingest.py
 
 This step loads the source taxi trip data into the DuckDB warehouse and records ingestion information.
 
-### 6. Run data validation
+### 7. Run data validation
 
 After ingestion completes, run:
 
@@ -180,36 +211,36 @@ It also generates:
 - Rejection percentages.
 - Excluded revenue and revenue impact percentages.
 
-### 7. Build dashboard summary tables
+### 8. Build dashboard summary tables
 
 After validation completes, run:
 
 ```bash
-python build_dashboard_summary.py
+python -m pipeline.build_dashboard_summary
 ```
 
 This creates pre-aggregated DuckDB summary tables used by the dashboard to improve query performance.
 
 Run this script again whenever the underlying data is re-ingested or the summary logic changes.
 
-### 8. Run automated tests
+### 9. Run automated tests
 
 ```bash
-python -m pytest tests/ -v
+make test
 ```
 
-### 9. Generate analytical charts (optional)
+### 10. Generate analytical charts (optional)
 
 ```bash
-python generate_charts.py
+make charts
 ```
 
 This generates charts for demand seasonality, zone comparisons, anomalies, and revenue analysis.
 
-### 10. Run the Streamlit dashboard
+### 11. Run the Streamlit dashboard
 
 ```bash
-python -m streamlit run dashboard/app.py
+make run
 ```
 
 The dashboard will be available at:
@@ -261,7 +292,7 @@ MTA tax and tips are excluded from this calculation. Tips are reported separatel
 - `data/raw/` – Original downloaded taxi trip datasets.
 - `data/reference/` – Reference data such as the taxi zone lookup CSV.
 - `data/warehouse/` – DuckDB database and temporary processing files.
-- `charts/` – Generated analytical charts.
+- `docs/charts/` – Generated analytical charts.
 
 **Important:** Raw datasets, DuckDB database files, and temporary warehouse files should not be committed to Git.
 
@@ -271,8 +302,10 @@ MTA tax and tips are excluded from this calculation. Tips are reported separatel
 |---|---|
 | `pipeline/ingest.py` | Loads source taxi trip data into the warehouse. |
 | `pipeline/validate.py` | Validates trips and creates clean, quarantine, and validation summary tables. |
-| `build_dashboard_summary.py` | Builds pre-aggregated dashboard summary tables. |
-| `generate_charts.py` | Generates analytical charts. |
+| `pipeline/build_dashboard_summary.py` | Builds pre-aggregated dashboard summary tables. |
+| `pipeline/build_deployment_db.py` | Builds the compact database for the deployed dashboard. |
+| `pipeline/run_pipeline.py` | Runs every pipeline step in order (`make pipeline`). |
+| `notebooks/generate_charts.py` | Generates analytical charts (exploration). |
 | `metrics/metrics.py` | Contains reusable analytical metric functions. |
 | `dashboard/app.py` | Runs the main Streamlit dashboard. |
 
@@ -304,10 +337,15 @@ Merge into `main` only after testing and review.
 
 GitHub Actions automatically runs the test suite when code is pushed to or a pull request targets the `main` or `development` branches.
 
-Run tests locally before pushing changes:
+Each run checks that `uv.lock` and `requirements.txt` are in sync, installs
+the locked dependencies on Python 3.11, runs ruff and pytest, and scans the full
+Git history for secrets with gitleaks.
+
+Run the same checks locally before pushing:
 
 ```bash
-python -m pytest tests/ -v
+make check      # ruff + pytest
+make coverage   # tests with a coverage report
 ```
 
 ## Team Development

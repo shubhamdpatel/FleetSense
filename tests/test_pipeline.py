@@ -137,5 +137,5 @@ def test_parquet_row_count_rejects_corrupt_file(tmp_path):
 
     truncated = tmp_path / "truncated.parquet"
     truncated.write_bytes(good.read_bytes()[:-20])
-    with pytest.raises(Exception):
+    with pytest.raises(duckdb.Error):
         download.parquet_row_count(truncated)

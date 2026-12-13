@@ -7,7 +7,6 @@ import duckdb
 import pandas as pd
 import streamlit as st
 
-
 # --------------------------------------------------
 # PAGE CONFIGURATION
 # --------------------------------------------------
@@ -46,7 +45,7 @@ def home():
     if not configured_db_path:
         try:
             configured_db_path = st.secrets["FLEETSENSE_DB_PATH"]
-        except Exception:
+        except (KeyError, FileNotFoundError):
             configured_db_path = None
 
     # Use configured database or local default
@@ -126,7 +125,7 @@ def home():
     )
 
     zone_labels = zones["label"].tolist()
-    zone_lookup = dict(zip(zones["label"], zones["zone_id"]))
+    zone_lookup = dict(zip(zones["label"], zones["zone_id"], strict=True))
 
     # --------------------------------------------------
     # SIDEBAR FILTERS

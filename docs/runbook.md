@@ -19,7 +19,7 @@ FleetSense is a taxi operations analytics project focused on analyzing NYC Yello
 
 Tech Stack
 
-- Python 3.13
+- Python 3.11 or later (dependencies locked with uv)
 - Pandas
 - DuckDB
 - PyArrow
@@ -31,8 +31,12 @@ Project Structure
 
 FleetSense/
 ├── pipeline/
+│   ├── download.py
 │   ├── ingest.py
-│   └── validate.py
+│   ├── validate.py
+│   ├── build_dashboard_summary.py
+│   ├── build_deployment_db.py
+│   └── run_pipeline.py
 ├── sql/
 │   └── warehouse/
 │       ├── facts.sql
@@ -41,6 +45,7 @@ FleetSense/
 ├── metrics/
 │   └── metrics.py
 ├── notebooks/
+│   └── generate_charts.py
 ├── dashboard/
 │   ├── app.py
 │   └── pages/
@@ -56,19 +61,21 @@ FleetSense/
 │   ├── reference/
 │   │   └── taxi_zone_lookup.csv
 │   └── warehouse/
-├── charts/
+├── docs/
+│   └── charts/
 ├── .github/
 │   └── workflows/
 │       └── ci.yml
-├── build_dashboard_summary.py
-├── generate_charts.py
+├── Makefile
+├── pyproject.toml
+├── uv.lock
 ├── requirements.txt
 ├── README.md
 └── .gitignore
 
 Prerequisites
 
-- Python 3.13 or higher
+- Python 3.11 or later
 - Git
 - VS Code (recommended)
 
@@ -98,8 +105,11 @@ source .venv/bin/activate
 
 3. Install dependencies
 
-python -m pip install --upgrade pip
-python -m pip install -r requirements.txt
+python -m pip install uv
+make install    # uv sync --locked
+make help       # lists every command
+
+On Windows, copy make.exe into .venv\Scripts\ first; see the README, step 3.
 
 4. Prepare the dataset
 
@@ -145,7 +155,7 @@ It also generates:
 
 After validation completes, run:
 
-python build_dashboard_summary.py
+python -m pipeline.build_dashboard_summary
 
 This creates pre-aggregated DuckDB summary tables used by the dashboard to improve query performance.
 
@@ -153,17 +163,17 @@ Run this script again whenever the underlying data is re-ingested or the summary
 
 8. Run automated tests
 
-python -m pytest tests/ -v
+make test
 
 9. Generate analytical charts (optional)
 
-python generate_charts.py
+make charts
 
 This generates charts for demand seasonality, zone comparisons, anomalies, and revenue analysis.
 
 10. Run the Streamlit dashboard
 
-python -m streamlit run dashboard/app.py
+make run
 
 The dashboard will be available at:
 
@@ -211,7 +221,7 @@ Data Management
 - "data/raw/" – Original downloaded taxi trip datasets.
 - "data/reference/" – Reference data such as the taxi zone lookup CSV.
 - "data/warehouse/" – DuckDB database and temporary processing files.
-- "charts/" – Generated analytical charts.
+- "docs/charts/" – Generated analytical charts.
 
 Important: Raw datasets, DuckDB database files, and temporary warehouse files should not be committed to Git.
 
@@ -220,8 +230,10 @@ Available Scripts
 Script| Description
 "pipeline/ingest.py"| Loads source taxi trip data into the warehouse.
 "pipeline/validate.py"| Validates trips and creates clean, quarantine, and validation summary tables.
-"build_dashboard_summary.py"| Builds pre-aggregated dashboard summary tables.
-"generate_charts.py"| Generates analytical charts.
+"pipeline/build_dashboard_summary.py"| Builds pre-aggregated dashboard summary tables.
+"pipeline/build_deployment_db.py"| Builds the compact database for the deployed dashboard.
+"pipeline/run_pipeline.py"| Runs every pipeline step in order ("make pipeline").
+"notebooks/generate_charts.py"| Generates analytical charts (exploration).
 "metrics/metrics.py"| Contains reusable analytical metric functions.
 "dashboard/app.py"| Runs the main Streamlit dashboard.
 
@@ -251,7 +263,7 @@ GitHub Actions automatically runs the test suite when code is pushed to or a pul
 
 Run tests locally before pushing changes:
 
-python -m pytest tests/ -v
+make test
 
 Team Development
 
