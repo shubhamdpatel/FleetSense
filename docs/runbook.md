@@ -19,7 +19,7 @@ FleetSense is a taxi operations analytics project focused on analyzing NYC Yello
 
 Tech Stack
 
-- Python 3.13
+- Python 3.11 or later (dependencies locked with uv)
 - Pandas
 - DuckDB
 - PyArrow
@@ -75,7 +75,7 @@ FleetSense/
 
 Prerequisites
 
-- Python 3.13 or higher
+- Python 3.11 or later
 - Git
 - VS Code (recommended)
 
@@ -105,8 +105,11 @@ source .venv/bin/activate
 
 3. Install dependencies
 
-python -m pip install --upgrade pip
-python -m pip install -r requirements.txt
+python -m pip install uv
+make install    # uv sync --locked
+make help       # lists every command
+
+On Windows, copy make.exe into .venv\Scripts\ first; see the README, step 3.
 
 4. Prepare the dataset
 
@@ -160,7 +163,7 @@ Run this script again whenever the underlying data is re-ingested or the summary
 
 8. Run automated tests
 
-python -m pytest tests/ -v
+make test
 
 9. Generate analytical charts (optional)
 
@@ -170,7 +173,7 @@ This generates charts for demand seasonality, zone comparisons, anomalies, and r
 
 10. Run the Streamlit dashboard
 
-python -m streamlit run dashboard/app.py
+make run
 
 The dashboard will be available at:
 
@@ -260,7 +263,7 @@ GitHub Actions automatically runs the test suite when code is pushed to or a pul
 
 Run tests locally before pushing changes:
 
-python -m pytest tests/ -v
+make test
 
 Team Development
 
