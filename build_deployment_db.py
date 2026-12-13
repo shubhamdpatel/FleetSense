@@ -1,4 +1,6 @@
+"""Copy the dashboard's tables into the small database the deployed app reads."""
 
+import os
 from pathlib import Path
 
 import duckdb
@@ -6,15 +8,16 @@ import duckdb
 
 PROJECT_ROOT = Path(__file__).resolve().parent
 
-SOURCE_DB = (
-    PROJECT_ROOT
-    / "data"
-    / "warehouse"
-    / "fleetsense.duckdb"
-)
+SOURCE_DB = Path(os.getenv(
+    "FLEETSENSE_WAREHOUSE",
+    PROJECT_ROOT / "data" / "warehouse" / "fleetsense.duckdb",
+))
 
-DEPLOYMENT_DIR = PROJECT_ROOT / "data" / "deployment"
-TARGET_DB = DEPLOYMENT_DIR / "fleetsense_dashboard.duckdb"
+TARGET_DB = Path(os.getenv(
+    "FLEETSENSE_DEPLOYMENT_DB",
+    PROJECT_ROOT / "data" / "deployment" / "fleetsense_dashboard.duckdb",
+))
+DEPLOYMENT_DIR = TARGET_DB.parent
 
 QUARANTINE_SAMPLE_SIZE = 100
 
@@ -22,14 +25,14 @@ QUARANTINE_SAMPLE_SIZE = 100
 def build_deployment_database():
     DEPLOYMENT_DIR.mkdir(parents=True, exist_ok=True)
 
-    if TARGET_DB.exists():
-        raise FileExistsError(
-            f"Deployment database already exists: {TARGET_DB}"
-        )
+    # Build into a temporary file and swap it in only on success,
+    # so a failed run never leaves a half-built deployment database.
+    build_db = TARGET_DB.with_suffix(".building.duckdb")
+    build_db.unlink(missing_ok=True)
 
     print("Creating deployment database connection...")
 
-    con = duckdb.connect(str(TARGET_DB))
+    con = duckdb.connect(str(build_db))
 
     source_path = SOURCE_DB.as_posix().replace("'", "''")
 
@@ -113,11 +116,15 @@ def build_deployment_database():
 
         con.execute("CHECKPOINT")
 
-        print("\nDeployment database created successfully.")
-
-    finally:
+    except BaseException:
         con.close()
+        build_db.unlink(missing_ok=True)
+        raise
 
+    con.close()
+    build_db.replace(TARGET_DB)
+
+    print("\nDeployment database created successfully.")
     print(f"\nOutput: {TARGET_DB}")
 
 
