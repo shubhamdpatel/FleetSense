@@ -30,7 +30,6 @@ import build_dashboard_summary  # noqa: E402
 import build_deployment_db  # noqa: E402
 from pipeline import download, ingest, validate  # noqa: E402
 
-
 SQL_DIR = PROJECT_ROOT / "sql" / "warehouse"
 SQL_MODELS = ["dimensions.sql", "hourly_demand.sql"]
 

@@ -6,14 +6,13 @@ import matplotlib.pyplot as plt
 import pandas as pd
 
 from metrics.metrics import (
-    get_hourly_seasonality,
-    get_weekday_seasonality,
-    get_monthly_seasonality,
-    get_zone_demand,
     get_daily_demand_anomaly_candidates,
+    get_hourly_seasonality,
+    get_monthly_seasonality,
+    get_weekday_seasonality,
+    get_zone_demand,
     get_zone_revenue_comparison,
 )
-
 
 PROJECT_ROOT = Path(__file__).resolve().parent
 DB_PATH = PROJECT_ROOT / "data" / "warehouse" / "fleetsense.duckdb"
@@ -164,7 +163,7 @@ def plot_daily_anomalies(anomalies):
 
     fig, axes = plt.subplots(2, 1, figsize=(15, 10))
 
-    for axis, shift in zip(axes, ["Day", "Night"]):
+    for axis, shift in zip(axes, ["Day", "Night"], strict=True):
         data = candidates[
             candidates["shift"] == shift
         ].sort_values("trip_date")
@@ -211,7 +210,8 @@ def plot_zone_revenue_comparison(revenue):
 
     for bar, value in zip(
         bars,
-        data["additional_revenue_millions"]
+        data["additional_revenue_millions"],
+        strict=True,
     ):
         plt.text(
             bar.get_width(),

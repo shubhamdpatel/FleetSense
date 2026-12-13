@@ -16,7 +16,6 @@ from pathlib import Path
 
 import duckdb
 
-
 PROJECT_ROOT = Path(__file__).resolve().parent
 DB_PATH = Path(os.getenv(
     "FLEETSENSE_WAREHOUSE",

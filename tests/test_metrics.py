@@ -1,15 +1,13 @@
 
-from datetime import datetime
-from metrics.metrics import get_zone_revenue_comparison
-
 import duckdb
 import pytest
 
 from metrics.metrics import (
-    get_metrics_sql,
-    get_metrics_python,
     get_hourly_demand,
+    get_metrics_python,
+    get_metrics_sql,
     get_utilization_proxy,
+    get_zone_revenue_comparison,
 )
 
 

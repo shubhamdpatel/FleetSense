@@ -18,12 +18,11 @@ import argparse
 import hashlib
 import json
 import os
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import duckdb
 import requests
-
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
@@ -126,7 +125,7 @@ def download(
 
     if expected is not None and written != int(expected):
         partial.unlink(missing_ok=True)
-        raise IOError(
+        raise OSError(
             f"Incomplete download of {url}: "
             f"got {written:,} of {int(expected):,} bytes"
         )
@@ -159,7 +158,7 @@ def fetch(name, url, target, manifest, session, is_parquet):
         except Exception as error:
             if partial is not None:
                 partial.unlink(missing_ok=True)
-            raise IOError(f"{name} is not a readable Parquet file") from error
+            raise OSError(f"{name} is not a readable Parquet file") from error
 
     if partial is not None:
         partial.replace(target)
@@ -169,7 +168,7 @@ def fetch(name, url, target, manifest, session, is_parquet):
         "bytes": target.stat().st_size,
         "sha256": sha256_of(target),
         "rows": rows,
-        "verified_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "verified_at": datetime.now(UTC).isoformat(timespec="seconds"),
     }
     save_manifest(manifest)
 
