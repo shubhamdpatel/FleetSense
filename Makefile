@@ -1,22 +1,44 @@
+# FleetSense task runner: the single entry point for every project command.
+# Run `make` or `make help` to list the targets. Each target runs inside the
+# project's locked environment through `uv run`.
 
-.PHONY: install test run pipeline rebuild clean
+.DEFAULT_GOAL := help
+.PHONY: help install lock lint lint-fix test coverage check pipeline rebuild run clean
 
-install:
-	pip install -r requirements.txt
+RUN := uv run
 
-test:
-	python -m pytest tests/ -v
+help: ## List the available commands
+	@python -c "import re; print('Usage: make <target>\n'); [print(f'  {t:<10} {d}') for t, d in re.findall(r'^([a-z-]+):.*?## (.*)$$', open('Makefile').read(), re.M)]"
 
-run:
-	streamlit run dashboard/app.py
+install: ## Install the exact locked dependencies into .venv
+	uv sync --locked
 
-# Incremental run: downloads and loads only what is new (NFR-01, AC-1.1).
-pipeline:
-	python -m pipeline.run_pipeline
+lock: ## Re-resolve dependencies, then refresh uv.lock and requirements.txt
+	uv lock
+	uv export --no-dev --no-hashes --format requirements-txt -o requirements.txt
 
-# Clean-machine rebuild: deletes the warehouse and rebuilds from raw data.
-rebuild:
-	python -m pipeline.run_pipeline --fresh
+lint: ## Check the code style with ruff
+	$(RUN) ruff check .
 
-clean:
-	find . -type d -name "__pycache__" -exec rm -r {} +
+lint-fix: ## Apply ruff's safe automatic fixes
+	$(RUN) ruff check . --fix
+
+test: ## Run the test suite
+	$(RUN) pytest
+
+coverage: ## Run the tests with a coverage report
+	$(RUN) pytest --cov=pipeline --cov=metrics --cov-report=term-missing
+
+check: lint test ## Run lint and tests, the same as CI
+
+pipeline: ## Download and load new months only (incremental)
+	$(RUN) python -m pipeline.run_pipeline
+
+rebuild: ## Delete the warehouse and rebuild everything from raw data
+	$(RUN) python -m pipeline.run_pipeline --fresh
+
+run: ## Start the Streamlit dashboard
+	$(RUN) streamlit run dashboard/app.py
+
+clean: ## Remove Python cache folders
+	@python -c "import pathlib, shutil; [shutil.rmtree(p) for p in pathlib.Path('.').rglob('__pycache__') if '.venv' not in p.parts]"

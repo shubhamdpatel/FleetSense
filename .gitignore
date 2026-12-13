@@ -4,6 +4,12 @@ __pycache__/
 .venv/
 venv/
 
+# Tool caches and reports
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
 # Environment variables
 .env
 
