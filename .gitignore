@@ -32,3 +32,5 @@ data/warehouse
 !data/deployment/fleetsense_dashboard.duckdb
 
 dashboard/backups
+# Generated feature files (rebuilt by make features)
+data/features/
