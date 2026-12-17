@@ -30,6 +30,8 @@ fonttools==4.69.1
     # via matplotlib
 h11==0.16.0
     # via uvicorn
+holidays==0.111
+    # via fleetsense
 idna==3.22
     # via
     #   anyio
@@ -91,6 +93,7 @@ pyparsing==3.3.3
     # via matplotlib
 python-dateutil==4.0.0
     # via
+    #   holidays
     #   matplotlib
     #   pandas
 python-multipart==0.0.34
