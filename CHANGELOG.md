@@ -16,6 +16,12 @@ Phase 2 work towards v2.0.0.
 - Secret scanning with gitleaks over the full Git history in CI.
 - `.env.example`, `docs/decisions/` and this changelog.
 - `make charts` to regenerate the exploration charts.
+- Feature pipeline (`features/`, `make features`, pipeline step `features`): zone x hour table `zone_hour_features` with lag, rolling, calendar and public-holiday features, CR-2 four-hour shift and client clinic/overnight block columns, written to the warehouse and to Parquet (FR-2.01).
+- Feature look-back registry (`FEATURE_SPECS`, `features_for_horizon`) so a seven-day forecast only uses features known at the forecast origin (NFR-03).
+- `feature_build_log` table: rows in, rows out, trips and data version for every feature build (NFR-07).
+- Unit tests for every feature function, including a leakage test.
+- `holidays` package for US federal and New York State holidays.
+- Decision records 0003 and 0004, feature dictionary, client requirements register.
 
 ### Changed
 - `requirements.txt` is now exported from `uv.lock` (runtime packages only).

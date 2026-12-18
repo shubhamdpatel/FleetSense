@@ -3,7 +3,7 @@
 # project's locked environment through `uv run`.
 
 .DEFAULT_GOAL := help
-.PHONY: help install lock lint lint-fix test coverage check pipeline rebuild charts run clean
+.PHONY: help install lock lint lint-fix test coverage check pipeline rebuild features charts run clean
 
 RUN := uv run
 
@@ -27,7 +27,7 @@ test: ## Run the test suite
 	$(RUN) pytest
 
 coverage: ## Run the tests with a coverage report
-	$(RUN) pytest --cov=pipeline --cov=metrics --cov-report=term-missing
+	$(RUN) pytest --cov=pipeline --cov=metrics --cov=features --cov-report=term-missing
 
 check: lint test ## Run lint and tests, the same as CI
 
@@ -36,6 +36,9 @@ pipeline: ## Download and load new months only (incremental)
 
 rebuild: ## Delete the warehouse and rebuild everything from raw data
 	$(RUN) python -m pipeline.run_pipeline --fresh
+
+features: ## Build the zone-hour feature table from the warehouse
+	$(RUN) python -m features.build_features
 
 charts: ## Regenerate the exploration charts in docs/charts
 	$(RUN) python -m notebooks.generate_charts

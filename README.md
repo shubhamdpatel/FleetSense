@@ -33,6 +33,8 @@ FleetSense/
 │       └── hourly_demand.sql
 ├── metrics/
 │   └── metrics.py
+├── features/
+│   └── build_features.py
 ├── notebooks/
 │   └── generate_charts.py
 ├── dashboard/

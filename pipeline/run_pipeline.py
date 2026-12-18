@@ -8,8 +8,9 @@ Steps, in order:
   2. ingest      fact_trips, dim_zones (incremental, no duplicates)
   3. validate    clean_trips / quarantine_trips + validation logs
   4. models      dim_calendar, hourly_demand (sql/warehouse/*.sql)
-  5. summary     dashboard summary tables, reconciled to clean_trips
-  6. deploy      compact database read by the deployed dashboard
+  5. features    zone_hour_features table + Parquet, reconciled to clean_trips
+  6. summary     dashboard summary tables, reconciled to clean_trips
+  7. deploy      compact database read by the deployed dashboard
 
 Each step's duration is printed and stored in pipeline_run_log (NFR-05,
 NFR-07). The run stops at the first failing step.
@@ -26,6 +27,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
+from features import build_features  # noqa: E402
 from pipeline import (  # noqa: E402
     build_dashboard_summary,
     build_deployment_db,
@@ -112,6 +114,7 @@ def main(argv=None):
         ("ingest", ingest.main),
         ("validate", validate.main),
         ("models", run_sql_models),
+        ("features", build_features.main),
         ("summary", build_dashboard_summary.main),
         ("deploy", build_deployment_db.build_deployment_database),
     ]
