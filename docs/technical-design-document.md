@@ -215,7 +215,7 @@ Data Processing| Pandas
 Data Storage| Parquet
 Query Engine| DuckDB
 SQL Processing| SQL
-Feature Engineering| Python and Pandas
+Feature Engineering| Python and DuckDB SQL
 Baseline and ML Models| Approved statistical and machine learning libraries
 Gradient Boosting Candidate| LightGBM or approved alternative
 Experiment Tracking| MLflow
@@ -349,6 +349,16 @@ Possible approaches include:
 - Direct forecasting by horizon.
 
 The selected approach must be documented and evaluated using the same chronological backtesting procedure.
+
+
+7.7 Implementation (Week 2)
+
+The feature table `zone_hour_features` is built by `make features` from `clean_trips` with DuckDB (`features/build_features.py`); every column is described in docs/feature-dictionary.md.
+
+- All features in 7.1 to 7.3 are built, plus `lag_336` and two rolling means whose windows end 168 hours before the target hour.
+- Lags of 1, 2, 24 and 48 hours are not known for a seven-day forecast. A registry records how far ahead each feature is known, and models select features with `features_for_horizon(h)`. See docs/decisions/0003-feature-look-back-and-leakage.md.
+- Zone group and historical zone demand (7.4) are computed inside each backtest fold from training data only.
+- Grid scope, local time, holidays and the client time blocks: docs/decisions/0004-feature-grid-zones-time-and-holidays.md and docs/client-requirements.md.
 
 8. Baseline Forecasting
 

@@ -188,6 +188,15 @@ often the predicted top ten matched what happened in the backtest.
   - [ ] Forecasts for three zones answer within the performance target
 - **Test:** CI builds the Docker image; a smoke test calls `/version` and three zone forecasts on the deployed URL and checks p95
 
+### S20 – Client: clinic and overnight totals per zone (Harbourline)
+- **Owner:** Shubham Patel (API, evaluation report) with Shravani Mamile (block targets, model card) · **Role:** Analyst · **Sprint:** 2
+- **Requirement:** FR-2.08, AC-2.5 (client requirement R3 in [client-requirements.md](client-requirements.md))
+- **Acceptance criteria:**
+  - [ ] Every zone forecast returns `clinic_total` (08:00-19:59) and `overnight_total` (20:00-07:59, dated by the day it starts) for each day
+  - [ ] Backtest error reported separately for clinic and overnight, each against the seasonal-naive baseline
+  - [ ] Its own section in the model card naming the weaker block
+- **Test:** `tests/test_blocks.py`: block totals equal the sum of their hourly values; every hour is in exactly one block; 00:00-07:59 is dated by the previous day; API test returns both totals for seven days
+
 ### S19 – Release v2.0.0
 - **Owner:** Shubham Patel (all contribute) · **Role:** Platform engineer · **Sprint:** 2
 - **Requirement:** D-2.1 to D-2.9, M2.6
