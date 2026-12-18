@@ -309,3 +309,24 @@ def test_build_features_writes_table_and_parquet(con, tmp_path):
         "SELECT COUNT(*) FROM information_schema.tables WHERE table_name LIKE '_f_%'"
     ).fetchone()[0]
     assert leftovers == 0
+
+
+# --------------------------------------------------
+# record_build (run log, NFR-07)
+# --------------------------------------------------
+
+def test_record_build_logs_counts_and_stops_on_lost_trips(con):
+    make_trips(con, [(1, "2025-01-01 08:15", "2025-01"), (2, "2025-01-01 09:15", "2025-01"),
+                     (264, "2025-01-01 09:15", "2025-01")])
+    bf.build_features(con, target="feat", source="trips", version="v9")
+
+    entry = bf.record_build(con, "2025-01-01", "2025-02-01", 1.23, target="feat", source="trips")
+    assert (entry["rows_in"], entry["rows_out"], entry["zones"], entry["trips"]) == (
+        2, 2 * 31 * 24, 2, 2)
+    assert entry["data_version"] == "v9"
+    logged = con.execute("SELECT rows_in, rows_out, data_version FROM feature_build_log").fetchall()
+    assert logged == [(2, 1488, "v9")]
+
+    con.execute("UPDATE feat SET trip_count = 0")
+    with pytest.raises(RuntimeError, match="trips"):
+        bf.record_build(con, "2025-01-01", "2025-02-01", 1.0, target="feat", source="trips")

@@ -354,6 +354,49 @@ def build_features(
     return con.execute(f"SELECT COUNT(*) FROM {target}").fetchone()[0]
 
 
+def record_build(con, start: str, end: str, seconds: float,
+                 target: str = FEATURE_TABLE, source: str = "clean_trips") -> dict:
+    """Reconcile the feature table with its source and log the run (NFR-07).
+
+    Raises if the grid's trip total differs from the source trips in the same
+    period and zones, so a silent loss of trips stops the pipeline.
+    """
+
+    excluded = ", ".join(str(z) for z in EXCLUDED_ZONES)
+    # One source row is one trip, so rows in = trips in.
+    rows_in = con.execute(f"""
+        SELECT COUNT(*) FROM {source}
+        WHERE pickup_datetime >= TIMESTAMP '{start}' AND pickup_datetime < TIMESTAMP '{end}'
+          AND pickup_location_id IS NOT NULL AND pickup_location_id NOT IN ({excluded})
+    """).fetchone()[0]
+    rows_out, zones, trips_out, version = con.execute(f"""
+        SELECT COUNT(*), COUNT(DISTINCT pickup_location_id), SUM(trip_count),
+               ANY_VALUE(data_version)
+        FROM {target}
+    """).fetchone()
+    if trips_out != rows_in:
+        raise RuntimeError(
+            f"{target} holds {trips_out:,} trips but {source} has {rows_in:,} for the period")
+
+    entry = {
+        "period_start": start, "period_end": end, "rows_in": rows_in,
+        "rows_out": rows_out, "zones": zones, "trips": trips_out,
+        "data_version": version, "duration_seconds": round(seconds, 1),
+    }
+    con.execute("""
+        CREATE TABLE IF NOT EXISTS feature_build_log (
+            run_timestamp TIMESTAMP, period_start DATE, period_end DATE,
+            rows_in BIGINT, rows_out BIGINT, zones INTEGER, trips BIGINT,
+            data_version VARCHAR, duration_seconds DOUBLE
+        )
+    """)
+    con.execute(
+        "INSERT INTO feature_build_log VALUES (now()::TIMESTAMP, ?, ?, ?, ?, ?, ?, ?, ?)",
+        list(entry.values()),
+    )
+    return entry
+
+
 def main() -> None:
     started = time.perf_counter()
     parquet_path = FEATURE_DIR / f"{FEATURE_TABLE}.parquet"
@@ -361,20 +404,12 @@ def main() -> None:
     try:
         start, end = covered_period(con)
         print(f"Building {FEATURE_TABLE} for {start} to {end} (end exclusive)...")
-        rows = build_features(con, start, end, parquet_path=parquet_path)
-        zones, grid_trips = con.execute(f"""
-            SELECT COUNT(DISTINCT pickup_location_id), SUM(trip_count) FROM {FEATURE_TABLE}
-        """).fetchone()
-        excluded = ", ".join(str(z) for z in EXCLUDED_ZONES)
-        source_trips = con.execute(f"""
-            SELECT COUNT(*) FROM clean_trips
-            WHERE pickup_datetime >= TIMESTAMP '{start}' AND pickup_datetime < TIMESTAMP '{end}'
-              AND pickup_location_id IS NOT NULL AND pickup_location_id NOT IN ({excluded})
-        """).fetchone()[0]
-        print(f"Rows: {rows:,} ({zones} zones); trips in grid {grid_trips:,}, "
-              f"in clean_trips {source_trips:,}")
-        if grid_trips != source_trips:
-            raise RuntimeError("Feature grid trip total does not match clean_trips")
+        build_features(con, start, end, parquet_path=parquet_path)
+        entry = record_build(con, start, end, time.perf_counter() - started)
+        print(f"Rows in (clean trips): {entry['rows_in']:,}")
+        print(f"Rows out (zone-hours): {entry['rows_out']:,} ({entry['zones']} zones), "
+              f"trips reconciled: {entry['trips']:,}")
+        print(f"Data version: {entry['data_version']}")
         print(f"Wrote table {FEATURE_TABLE} and {parquet_path.relative_to(PROJECT_ROOT)}")
     finally:
         con.close()
