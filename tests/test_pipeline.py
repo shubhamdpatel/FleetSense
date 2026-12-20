@@ -106,7 +106,7 @@ def test_validation_accounts_for_every_row(con, tmp_path):
     rules = dict(con.execute(
         "SELECT rule_code, rejected_rows FROM validation_rule_summary"
     ).fetchall())
-    assert len(rules) == 7
+    assert len(rules) == 9
     assert rules["INVALID_TRIP_TIME"] == 1
     assert rules["INVALID_PASSENGER_COUNT"] == 1
     assert rules["MISSING_PICKUP_TIME"] == 0
