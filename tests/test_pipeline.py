@@ -43,6 +43,8 @@ BACKWARDS = trip("2025-01-02 09:00:00", "2025-01-02 08:00:00", distance=0.0)
 def con():
     connection = duckdb.connect(":memory:")
     ingest.create_database(connection)
+    connection.execute("CREATE TABLE dim_zones (LocationID INTEGER)")
+    connection.execute("INSERT INTO dim_zones VALUES (100), (200)")
     yield connection
     connection.close()
 
