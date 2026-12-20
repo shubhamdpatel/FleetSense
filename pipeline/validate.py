@@ -25,6 +25,16 @@ RULES = {
     "INVALID_TRIP_DISTANCE": "trip_distance IS NULL OR trip_distance <= 0",
     "INVALID_FARE_AMOUNT": "fare_amount IS NULL OR fare_amount < 0",
     "INVALID_TOTAL_AMOUNT": "total_amount IS NULL OR total_amount < 0",
+        "INVALID_PICKUP_ZONE": (
+        "pickup_location_id IS NULL OR NOT EXISTS "
+        "(SELECT 1 FROM dim_zones z "
+        "WHERE z.LocationID = fact_trips.pickup_location_id)"
+    ),
+    "INVALID_DROPOFF_ZONE": (
+        "dropoff_location_id IS NULL OR NOT EXISTS "
+        "(SELECT 1 FROM dim_zones z "
+        "WHERE z.LocationID = fact_trips.dropoff_location_id)"
+    ),
 }
 
 REASON_CODES_SQL = (
