@@ -1,10 +1,9 @@
 from pathlib import Path
 
 import duckdb
-import pandas as pd
-import numpy as np
 import mlflow
-
+import numpy as np
+import pandas as pd
 from sklearn.metrics import mean_absolute_error, mean_squared_error
 
 
