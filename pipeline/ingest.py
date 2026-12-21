@@ -47,6 +47,7 @@ def connect(db_path: Path = None) -> duckdb.DuckDBPyConnection:
         },
     )
 
+# DB_PATH = DB_DIR / "fleetsense_fresh.duckdb"
 
 # --------------------------------------------------
 # 2. DATABASE SETUP

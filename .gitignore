@@ -34,3 +34,10 @@ data/warehouse
 dashboard/backups
 # Generated feature files (rebuilt by make features)
 data/features/
+
+# MLflow local tracking
+mlflow.db
+mlflow.db-shm
+mlflow.db-wal
+mlartifacts/
+mlruns/
