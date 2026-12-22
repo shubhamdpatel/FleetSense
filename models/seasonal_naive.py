@@ -319,7 +319,76 @@ def log_mlflow(scores):
 # ==================================================
 # 7. MAIN FUNCTION
 # ==================================================
+def evaluate_by_zone_and_hour_band(predictions):
 
+    data = predictions.copy()
+
+    # Hour-wise grouping
+    data["hour"] = data["forecast_hour"].dt.hour
+
+    data["hour_band"] = pd.cut(
+        data["hour"],
+        bins=[-1, 5, 11, 17, 23],
+        labels=[
+            "Overnight",
+            "Morning",
+            "Afternoon",
+            "Evening"
+        ]
+    )
+
+    def calculate_metrics(group):
+
+        actual = group["net_flow"]
+        predicted = group["prediction"]
+
+        mae = mean_absolute_error(actual, predicted)
+
+        rmse = np.sqrt(
+            mean_squared_error(actual, predicted)
+        )
+
+        denominator = actual.abs().sum()
+
+        wape = (
+            (actual - predicted).abs().sum() / denominator
+            if denominator > 0 else np.nan
+        )
+
+        return pd.Series({
+            "MAE": mae,
+            "RMSE": rmse,
+            "WAPE": wape,
+            "records": len(group)
+        })
+
+    zone_scores = (
+        data.groupby("zone_id", observed=True)
+        .apply(calculate_metrics)
+        .reset_index()
+    )
+
+    hour_scores = (
+        data.groupby("hour_band", observed=True)
+        .apply(calculate_metrics)
+        .reset_index()
+    )
+
+    zone_scores.to_csv(
+        OUTPUT_DIR / "seasonal_naive_zone_scores.csv",
+        index=False
+    )
+
+    hour_scores.to_csv(
+        OUTPUT_DIR / "seasonal_naive_hour_band_scores.csv",
+        index=False
+    )
+
+    print("\nZONE-WISE RESULTS")
+    print(zone_scores.to_string(index=False))
+
+    print("\nHOUR-BAND RESULTS")
+    print(hour_scores.to_string(index=False))
 def main():
 
     print("=" * 50)
@@ -355,6 +424,7 @@ def main():
     print("\nRunning rolling-origin evaluation...")
 
     scores, predictions = evaluate_folds(hourly)
+    evaluate_by_zone_and_hour_band(predictions)
 
     print("\nBASELINE RESULTS")
 
