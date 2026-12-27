@@ -277,3 +277,64 @@ All team members should:
 - Keep documentation updated.
 - Avoid committing raw datasets and generated warehouse files.
 - Review changes before merging into main.
+
+---
+
+## Week 3: Scheduled Pipeline Operations
+
+### 1. Rebuild the pipeline from raw data
+
+Install locked dependencies:
+
+    uv sync --locked
+
+Rebuild the warehouse and run all pipeline steps:
+
+    uv run python -m pipeline.run_pipeline --fresh
+
+If raw data is already downloaded:
+
+    uv run python -m pipeline.run_pipeline --fresh --skip-download
+
+The --fresh option rebuilds the warehouse. Use it only when a full rebuild is intended.
+
+### 2. Add a new month of data
+
+Run the incremental pipeline:
+
+    uv run python -m pipeline.run_pipeline
+
+Check the pipeline output and confirm successful ingestion, validation, and feature generation.
+
+Do not use --fresh when adding a new month.
+
+### 3. Roll back a release
+
+1. Identify the last stable Git tag or release.
+2. Review the changes introduced by the release being rolled back.
+3. Restore the required code changes from the last stable version.
+4. Run the checks:
+
+       make lint
+       make test
+
+5. Open a pull request targeting development and request a review.
+6. After approval, merge and deploy the restored version.
+
+Do not delete raw data or the warehouse database during a code rollback.
+
+### 4. Prefect scheduled pipeline
+
+The scheduled flow is defined in:
+
+    pipeline/scheduled_flow.py
+
+Start the scheduled flow:
+
+    uv run python -m pipeline.scheduled_flow
+
+The configured schedule is the first day of every month at 01:30 UTC (07:00 IST).
+
+Keep the Prefect serving process running for the schedule to remain active.
+
+Check Prefect logs and the scheduled_flow_log table for execution status, row counts, and duration.
