@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 import duckdb
@@ -313,6 +314,24 @@ def log_mlflow(scores):
 
         mlflow.log_artifact(
             str(score_file)
+        )
+        config = {
+            "model_name": "seasonal_naive",
+            "method": "same_hour_last_week",
+            "lag_hours": LAG_HOURS,
+            "forecast_hours": FORECAST_HOURS,
+            "data_version": "2025-yellow-taxi",
+            "seed": SEED
+        }
+
+        config_file = OUTPUT_DIR / "seasonal_naive_config.json"
+
+        with open(config_file, "w") as f:
+            json.dump(config, f, indent=4)
+
+        mlflow.log_artifact(
+            str(config_file),
+            artifact_path="model"
         )
 
 

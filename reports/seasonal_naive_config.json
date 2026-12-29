@@ -1,0 +1,8 @@
+{
+    "model_name": "seasonal_naive",
+    "method": "same_hour_last_week",
+    "lag_hours": 168,
+    "forecast_hours": 168,
+    "data_version": "2025-yellow-taxi",
+    "seed": 42
+}

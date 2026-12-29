@@ -242,3 +242,54 @@ and 2025 clean trip data.
 4. [Day Shift Top and Bottom Zones](charts/top_bottom_zones_day.png)
 5. [Night Shift Top and Bottom Zones](charts/top_bottom_zones_night.png)
 6. [Daily Demand Anomalies](charts/daily_demand_anomalies.png)
+
+Decision 006: Seasonal Naive Baseline Run Comparison
+
+Date: 29 December 2026
+Status: Comparison completed
+
+Objective
+
+Compare the latest Seasonal Naive baseline run with the previously saved baseline run using MLflow.
+
+Model Configuration
+
+- Model: Seasonal Naive
+- Method: Same-hour last-week baseline
+- Lag: 168 hours
+- Forecast horizon: 168 hours
+- Data version: 2025-yellow-taxi
+- Seed: 42
+
+Comparison Results
+
+Both MLflow runs produced identical evaluation metrics.
+
+Metric| Latest Run| Previous Run
+Mean MAE| 3.866| 3.866
+Mean RMSE| 13.62| 13.62
+Fold 3 MAE| 3.752| 3.752
+Fold 3 RMSE| 13.60| 13.60
+Fold 3 WAPE| 0.222| 0.222
+
+Findings
+
+- Both runs used the same model configuration.
+- Evaluation metrics were identical across the compared runs.
+- No measurable performance improvement or degradation was observed.
+- The latest run successfully completed and its artifacts were logged in MLflow.
+- The comparison confirms reproducibility for the tested configuration.
+
+Decision
+
+- Retain the Seasonal Naive model as the baseline forecasting model.
+- Keep both MLflow runs for experiment tracking.
+- Do not delete previous runs because they provide useful experiment history.
+- Use the baseline metrics for comparison with future forecasting models.
+
+Next Steps
+
+- Compare Seasonal Naive with additional forecasting models.
+- Evaluate performance separately for Day and Night shifts.
+- Investigate forecast errors across pickup zones.
+- Document model performance and select the best-performing approach.
