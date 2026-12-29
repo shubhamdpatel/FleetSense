@@ -4,6 +4,7 @@ import duckdb
 import mlflow
 import numpy as np
 import pandas as pd
+import json
 from sklearn.metrics import mean_absolute_error, mean_squared_error
 
 # ==================================================
@@ -313,6 +314,24 @@ def log_mlflow(scores):
 
         mlflow.log_artifact(
             str(score_file)
+        )
+        config = {
+            "model_name": "seasonal_naive",
+            "method": "same_hour_last_week",
+            "lag_hours": LAG_HOURS,
+            "forecast_hours": FORECAST_HOURS,
+            "data_version": "2025-yellow-taxi",
+            "seed": SEED
+        }
+
+        config_file = OUTPUT_DIR / "seasonal_naive_config.json"
+
+        with open(config_file, "w") as f:
+            json.dump(config, f, indent=4)
+
+        mlflow.log_artifact(
+            str(config_file),
+            artifact_path="model"
         )
 
 
