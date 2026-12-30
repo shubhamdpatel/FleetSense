@@ -1,0 +1,82 @@
+
+name: FleetSense Scheduled Pipeline
+
+on:
+  schedule:
+    - cron: "30 1 1 * *"
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fleetsense-scheduled-pipeline
+  cancel-in-progress: false
+
+jobs:
+  scheduled-rebuild:
+    name: Scheduled FleetSense Rebuild
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up uv and Python 3.11
+        uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.11"
+          enable-cache: true
+
+      - name: Install locked dependencies
+        run: uv sync --locked
+
+      - name: Run FleetSense pipeline
+        run: |
+          set -o pipefail
+          uv run python -m pipeline.run_pipeline \
+            --start 2025-01 \
+            --months 12 2>&1 | tee pipeline-run.log
+
+      - name: Export pipeline run logs
+        if: always()
+        run: |
+          if [ -f data/warehouse/fleetsense.duckdb ]; then
+            uv run python -c "
+          import duckdb
+          from pathlib import Path
+
+          db = Path('data/warehouse/fleetsense.duckdb')
+          con = duckdb.connect(str(db), read_only=True)
+
+          tables = con.execute(
+              \"SELECT COUNT(*) FROM information_schema.tables WHERE table_name = 'pipeline_run_log'\"
+          ).fetchone()[0]
+
+          if tables:
+              con.execute(\"\"\"
+                  COPY (
+                      SELECT * FROM pipeline_run_log
+                      ORDER BY started_at
+                  )
+                  TO 'pipeline-run-log.csv' (HEADER, DELIMITER ',')
+              \"\"\")
+              print('Pipeline run logs exported.')
+          else:
+              print('No pipeline run log table found.')
+          con.close()
+          "
+          fi
+
+      - name: Upload execution logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fleetsense-pipeline-logs
+          path: |
+            pipeline-run.log
+            pipeline-run-log.csv
+          if-no-files-found: warn
+          retention-days: 30
